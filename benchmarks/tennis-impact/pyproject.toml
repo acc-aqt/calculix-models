@@ -1,0 +1,15 @@
+[project]
+name = "tennis-impact"
+version = "0.1.0"
+description = "A pre-tensioned racket string bed in explicit CalculiX, checked against a tension-net reference"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
