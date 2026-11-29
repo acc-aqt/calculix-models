@@ -223,21 +223,26 @@ def _deck_text(net, lengths, masses, node_sets, params, time_increment, step_tim
     for g, (_, nids) in enumerate(mass_groups.items(), start=1):
         lines += [f"*MASS, ELSET=M{g}", f"{masses[nids[0]]:{_NUMBER}}"]
     increments = math.ceil(step_time / time_increment)
+    frequency = max(1, increments // OUTPUT_FRAMES)
     lines += [
         "*BOUNDARY",
         f"{CLAMPED_ENDS}, 1, 3",
         f"*STEP, NLGEOM, INC={increments + 100}",
         "*DYNAMIC, EXPLICIT, DIRECT",
         f"{time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
-        f"*NODE PRINT, NSET={CLAMPED_ENDS}, FREQUENCY={max(1, increments // PRINTS_PER_RUN)}",
+        f"*NODE FILE, FREQUENCY={frequency}",
+        "U, RF",
+        f"*NODE PRINT, NSET={CLAMPED_ENDS}, FREQUENCY={frequency}",
         "RF",
         "*END STEP",
     ]
     return "\n".join(lines) + "\n"
 
 
-PRINTS_PER_RUN = 60
-"""About how many times the clamped-end reactions are printed over the rest run."""
+OUTPUT_FRAMES = 60
+"""About how many times the rest run writes U and RF to the .frd and prints the clamped-end
+reactions to the .dat. ccx 2.24 keeps one output frequency for both: the last FREQUENCY given
+on a *NODE FILE or *NODE PRINT card sets it for the other too."""
 
 
 def _groups(ids, values, digits: int = 9) -> dict[float, list[int]]:
