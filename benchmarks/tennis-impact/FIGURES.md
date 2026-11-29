@@ -31,3 +31,9 @@ Out-of-plane velocity v_z on the strings at the first output of the free-vibrati
 ![Figure 5: Free-vibration run at a peak](figures/fig5-peak.png)
 
 The string bed at t = 6.765 ms, the printed time at which the centre node swings furthest, w = 0.1000 mm. The displacements are drawn 300× enlarged and the view is tilted 60° from the top view; the colour is the out-of-plane displacement w. The bed bulges as one dome, the shape of the fundamental mode.
+
+## Figure 6. Quasi-static run during the hold
+
+![Figure 6: Quasi-static run during the hold](figures/fig6-hold.png)
+
+The string bed at t = 19.327 ms, the end of the quasi-static run, under the centre load F = 2.5 N in +z: ramped up over 12.884 ms (10 reference periods) and held since. Red: the load point, the centre node. At this time the centre node deflects by w = 0.0941 mm; the centre stiffness in REPORT.md comes from its mean over the hold. The displacements are drawn 300× enlarged and the view is tilted 60° from the top view; the colour is the out-of-plane displacement w. The bed tents to a point under the load, the deflection falling off towards the clamped ends.

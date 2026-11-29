@@ -1,8 +1,8 @@
 """Render the figures with cgx and write FIGURES.md from the solver output benchmark.py left.
 
 Each entry of FIGURES renders one PNG from a cgx script and captions it; the figures page lists
-them in order. Exit codes: 0 figures written, 1 the results of the rest or free-vibration run are
-missing, 2 cgx missing or failed (nothing written in either case).
+them in order. Exit codes: 0 figures written, 1 the results of a run are missing, 2 cgx missing
+or failed (nothing written in either case).
 """
 
 import argparse
@@ -12,7 +12,16 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from benchmark_parameters import MESH_LEVELS, STRING_BED, MeshLevel
-from deck import CENTRE_NODE, CLAMPED_ENDS, FREE_VIBRATION, REST, Deck, generate_deck
+from deck import (
+    CENTRE_NODE,
+    CLAMPED_ENDS,
+    FREE_VIBRATION,
+    QUASI_STATIC,
+    REST,
+    RUNS,
+    Deck,
+    generate_deck,
+)
 from frd import Dataset, first_dataset, last_dataset, read_frd_datasets
 from renders import (
     DEFORMATION_SCALE,
@@ -20,6 +29,7 @@ from renders import (
     CgxError,
     displacement_script,
     find_cgx,
+    hold_script,
     model_script,
     peak_script,
     reaction_script,
@@ -39,8 +49,9 @@ class RunOutput:
     frd: Path
     datasets: dict[str, int]
     """The cgx `ds` number of each dataset the figures show, by name: for the rest run the last
-    DISP ("displacement") and FORC ("reaction") frames, for the free-vibration run the first
-    VELO frame ("velocity") and the DISP frame where the centre node swings furthest ("peak")."""
+    DISP ("displacement") and FORC ("reaction") frames, for the quasi-static run its last DISP
+    frame, at the end of the hold ("hold"), for the free-vibration run the first VELO frame
+    ("velocity") and the DISP frame where the centre node swings furthest ("peak")."""
     frames: list[Dataset]
 
     def dataset(self, name: str) -> Dataset:
@@ -50,7 +61,7 @@ class RunOutput:
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     level = LEVELS_BY_NAME[args.level]
-    files = {run: result_files(level, args.work_dir, run) for run in (REST, FREE_VIBRATION)}
+    files = {run: result_files(level, args.work_dir, run) for run in RUNS}
     missing = [path for pair in files.values() for path in pair if not path.is_file()]
     if missing:
         listed = "\n".join(f"  {path}" for path in missing)
@@ -101,6 +112,8 @@ def _run_output(level: MeshLevel, run: str, frd: Path) -> RunOutput:
             "displacement": last_dataset(frames, "DISP"),
             "reaction": last_dataset(frames, "FORC"),
         }
+    elif run == QUASI_STATIC:
+        datasets = {"hold": last_dataset(frames, "DISP")}
     else:
         (centre,) = deck.node_sets[CENTRE_NODE]
         datasets = {
@@ -187,6 +200,23 @@ def peak_caption(output: RunOutput) -> str:
     )
 
 
+def hold_caption(output: RunOutput) -> str:
+    hold = output.dataset("hold")
+    (centre,) = output.deck.node_sets[CENTRE_NODE]
+    deck = output.deck
+    return (
+        f"The string bed at t = {hold.time * 1e3:.3f} ms, the end of the quasi-static run, "
+        f"under the centre load F = {deck.centre_load:g} N in +z: ramped up over "
+        f"{deck.ramp_time * 1e3:.3f} ms ({STRING_BED.ramp_periods:g} reference periods) and "
+        f"held since. Red: the load point, the centre node. At this time the centre node "
+        f"deflects by w = {hold.values[centre][2]:.4f} mm; the centre stiffness in REPORT.md "
+        "comes from its mean over the hold. The displacements are drawn "
+        f"{DEFORMATION_SCALE}× enlarged and the view is tilted {TILT}° from the top view; the "
+        "colour is the out-of-plane displacement w. The bed tents to a point under the load, "
+        "the deflection falling off towards the clamped ends."
+    )
+
+
 FIGURES = (
     (1, "model", "String bed", REST, model_script, model_caption),
     (
@@ -221,6 +251,7 @@ FIGURES = (
         peak_script,
         peak_caption,
     ),
+    (6, "hold", "Quasi-static run during the hold", QUASI_STATIC, hold_script, hold_caption),
 )
 """(number, file slug, title, run, cgx script, caption)."""
 

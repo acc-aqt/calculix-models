@@ -10,6 +10,7 @@ from runner import (
     rest_run_result,
     run_ccx,
     run_free_vibration,
+    run_quasi_static,
     run_rest,
 )
 
@@ -82,3 +83,22 @@ def test_time_increment_above_the_critical_one_trips_the_energy_drift_guard(tmp_
 
     with pytest.raises(GuardError, match="energy-drift guard"):
         free_vibration_result(COARSE, STRING_BED, deck, dat)
+
+
+@pytest.fixture(scope="module")
+def coarse_quasi_static(tmp_path_factory):
+    return run_quasi_static(COARSE, STRING_BED, tmp_path_factory.mktemp("work"), CCX)
+
+
+@needs_ccx
+def test_coarse_centre_stiffness_is_within_2_percent_of_the_same_discretisation_reference(
+    coarse_quasi_static,
+):
+    result = coarse_quasi_static
+    # Prototype: the coarse tension-net reference stiffness is 26.54 N/mm, so the 2.5 N load
+    # deflects the centre by about 0.094 mm.
+    assert result.reference_stiffness == pytest.approx(26.54, abs=0.01)
+    assert result.measured_stiffness == pytest.approx(result.reference_stiffness, rel=2e-2)
+    assert abs(result.stiffness_error) < 2.0
+    assert result.mean_deflection == pytest.approx(2.5 / 26.54, rel=2e-2)
+    assert result.hold_samples >= 5 * 20

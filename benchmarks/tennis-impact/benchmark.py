@@ -1,6 +1,6 @@
 """Run the string-bed benchmark at the selected mesh levels and write the markdown report.
 
-Exit codes: 0 no verdict (the stiffness and frequency checks are not in place yet), 2 ccx
+Exit codes: 0 no verdict (it needs the coarse, medium and fine levels), 2 ccx
 missing or failed, or a sanity guard tripped (no report is written).
 """
 
@@ -30,7 +30,10 @@ def main(argv: list[str] | None = None) -> int:
         version = ccx_version(ccx)
         results = []
         for name in args.levels:
-            print(f"Running mesh level {name}, rest and free-vibration runs ...", flush=True)
+            print(
+                f"Running mesh level {name}, rest, quasi-static and free-vibration runs ...",
+                flush=True,
+            )
             results.append(run_level(LEVELS_BY_NAME[name], STRING_BED, args.work_dir, ccx))
     except CcxError as error:
         print(f"{error}\nStopped; no report written.", file=sys.stderr)

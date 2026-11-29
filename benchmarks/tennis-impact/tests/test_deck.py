@@ -6,7 +6,15 @@ import numpy as np
 import pytest
 
 from benchmark_parameters import COARSE, STRING_BED, MeshLevel
-from deck import CENTRE_NODE, CLAMPED_ENDS, CROSSINGS, FREE_VIBRATION, generate_deck
+from deck import (
+    CENTRE_NODE,
+    CLAMPED_ENDS,
+    CROSSINGS,
+    FREE_VIBRATION,
+    QUASI_STATIC,
+    REST,
+    generate_deck,
+)
 
 
 @pytest.fixture(scope="module")
@@ -173,3 +181,18 @@ def test_free_vibration_runs_ten_periods_with_at_least_20_samples_each(free_vibr
     assert deck.step_time >= 10 * period
     assert deck.output_interval <= period / 20
     assert deck.output_interval >= deck.time_increment
+
+
+def test_quasi_static_run_ramps_the_centre_load_over_ten_periods_then_holds_it_for_five():
+    deck = generate_deck(STRING_BED, COARSE, QUASI_STATIC)
+    period = 1 / deck.fundamental.frequency
+    assert deck.centre_load == STRING_BED.centre_load > 0
+    assert deck.ramp_time == pytest.approx(10 * period)
+    assert deck.step_time - deck.ramp_time == pytest.approx(5 * period)
+    assert deck.output_interval <= period / 20
+    assert deck.initial_velocities == {}
+
+
+def test_only_the_quasi_static_run_loads_the_bed():
+    for run in (REST, FREE_VIBRATION):
+        assert generate_deck(STRING_BED, COARSE, run).centre_load == 0.0

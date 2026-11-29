@@ -1,4 +1,5 @@
 import os
+import re
 
 import pytest
 
@@ -29,6 +30,7 @@ def test_coarse_work_dir_gives_every_render_and_the_figures_page(tmp_path):
         "fig3-displacement.png",
         "fig4-initial-velocity.png",
         "fig5-peak.png",
+        "fig6-hold.png",
     ]
     page = (output_dir / "FIGURES.md").read_text()
     assert "![Figure 1: String bed](figures/fig1-model.png)" in page
@@ -36,6 +38,8 @@ def test_coarse_work_dir_gives_every_render_and_the_figures_page(tmp_path):
     assert "largest |U| is 0 mm" in page
     assert "the reference fundamental mode (f = 776.13 Hz)" in page
     assert "the centre node swings furthest, w = 0.1000 mm" in page
+    assert "under the centre load F = 2.5 N" in page
+    assert re.search(r"the centre node deflects by w = 0\.09\d\d mm", page)
 
 
 def test_missing_solver_output_writes_no_figures(tmp_path, capsys):
@@ -48,7 +52,7 @@ def test_missing_solver_output_writes_no_figures(tmp_path, capsys):
 
 def test_missing_cgx_writes_no_figures(tmp_path, capsys, monkeypatch):
     work_dir = tmp_path / "work"
-    for run in ("rest", "free"):
+    for run in ("rest", "quasi-static", "free"):
         for suffix in (".frd", ".dat"):
             path = work_dir / "coarse" / run / f"{run}{suffix}"
             path.parent.mkdir(parents=True, exist_ok=True)

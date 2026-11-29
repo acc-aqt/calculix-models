@@ -4,6 +4,7 @@ from benchmark_parameters import COARSE, STRING_BED
 from deck import CENTRE_NODE, CLAMPED_ENDS, generate_deck
 from renders import (
     displacement_script,
+    hold_script,
     model_script,
     peak_script,
     reaction_script,
@@ -13,6 +14,7 @@ from renders import (
 
 REST_DATASETS = {"displacement": 121, "reaction": 122}
 FREE_VIBRATION_DATASETS = {"velocity": 2, "peak": 267}
+QUASI_STATIC_DATASETS = {"hold": 383}
 
 
 def set_members(script: str, name: str) -> list[int]:
@@ -41,6 +43,7 @@ def test_long_node_sets_are_built_in_chunks_cgx_reads_whole():
         (displacement_script, REST_DATASETS),
         (velocity_script, FREE_VIBRATION_DATASETS),
         (peak_script, FREE_VIBRATION_DATASETS),
+        (hold_script, QUASI_STATIC_DATASETS),
     ],
 )
 def test_every_script_reads_the_frd_and_rebuilds_the_clamped_ends_and_centre_node(script, datasets):
@@ -69,3 +72,13 @@ def test_free_vibration_scripts_show_the_out_of_plane_component_of_their_dataset
     peak = peak_script("free.frd", sets, **FREE_VIBRATION_DATASETS)
     assert "ds 267 e 3" in peak
     assert "view disp" in peak
+
+
+def test_hold_script_shows_the_deflected_bed_and_marks_the_load_point():
+    sets = generate_deck(STRING_BED, COARSE).node_sets
+
+    hold = hold_script("quasi-static.frd", sets, **QUASI_STATIC_DATASETS)
+
+    assert "ds 383 e 3" in hold
+    assert "view disp" in hold
+    assert any(line.startswith("plus n CENTRE") for line in hold.splitlines())

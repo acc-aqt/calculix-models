@@ -279,6 +279,14 @@ _Avoid_: Energy error, energy loss
 The explicit run with no load, over a few periods of the tension-net reference's fundamental. The tension guard checks that every clamped-end tension stays within 0.5 % of T₀ throughout.
 _Avoid_: Idle run, zero-load run, equilibrium check
 
+**Quasi-static run**:
+The explicit run that ramps a small +z load F at the centre node up linearly over at least 10 periods of the tension-net reference's fundamental, through an `*AMPLITUDE`, and then holds it for at least 5 periods: the hold window. The slow ramp barely excites the bed, so the explicit solver gives a static answer.
+_Avoid_: Static run, load run, ramp test
+
+**Centre stiffness**:
+F ÷ the mean centre-node deflection over the hold window of the quasi-static run; the mean averages out the remaining undamped oscillation. Its reference is F / w_centre from the tension-net reference's linear solve K·w = F·e_centre.
+_Avoid_: Bed stiffness, string-bed stiffness, spring rate
+
 **Free-vibration run**:
 The explicit run that starts the undeformed bed with a z-velocity shaped like the reference fundamental mode and lets it swing for at least 10 periods. Its fundamental frequency comes from the zero crossings of the centre-node displacement; the energy-drift guard checks that the total energy stays within 1 % of its initial value.
 _Avoid_: Pluck test, modal run, eigenvalue run

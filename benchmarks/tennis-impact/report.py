@@ -6,7 +6,7 @@ from benchmark_parameters import BenchmarkParameters
 from runner import ENERGY_DRIFT_TOLERANCE, TENSION_GUARD_TOLERANCE, LevelResult
 
 ADR = "[ADR 0005](../../docs/adr/0005-string-bed-as-springa-chains.md)"
-VERDICT_TEXT = "not evaluated (the stiffness and frequency checks are not in place yet)"
+VERDICT_TEXT = "not evaluated (needs the coarse, medium and fine levels)"
 
 
 def render_report(
@@ -61,10 +61,16 @@ def _results_section(results: Sequence[LevelResult], params: BenchmarkParameters
     lines = [
         "## Results",
         "",
-        "Each mesh level runs twice. The **rest run** applies no load for "
+        "Each mesh level runs three times. The **rest run** applies no load for "
         f"{params.rest_periods:g} periods of the reference fundamental; its tension guard is the "
         "largest |T − T₀| / T₀ over every clamped end and printed time and trips above "
-        f"{TENSION_GUARD_TOLERANCE * 100:g} %. The **free-vibration run** starts the bed with a "
+        f"{TENSION_GUARD_TOLERANCE * 100:g} %. The **quasi-static run** ramps a centre load "
+        f"F = {params.centre_load:g} N in +z up linearly over {params.ramp_periods:g} periods "
+        f"and holds it for {params.hold_periods:g} more. Its centre stiffness k is F ÷ the mean "
+        "centre-node deflection over that hold window, which averages out the remaining "
+        "undamped oscillation, and is compared with F / w_centre from the tension-net "
+        "reference's linear solve K·w = F·e_centre at the same discretisation. The "
+        "**free-vibration run** starts the bed with a "
         "z-velocity shaped like the reference fundamental mode, swinging out to "
         f"{params.vibration_amplitude:g} mm, and runs for {params.free_vibration_periods:g} "
         "periods. Its frequency f comes from the zero crossings of the centre-node "
@@ -78,8 +84,9 @@ def _results_section(results: Sequence[LevelResult], params: BenchmarkParameters
         "never exceeds the exact stability limit 2/ω_max.",
         "",
         "| Mesh level | Nodes | Elements | Δt (s) | Δt_crit (s) | Tension guard (%) "
+        "| k (N/mm) | k reference (N/mm) | k error (%) "
         "| f (Hz) | f reference (Hz) | f error (%) | Energy drift (%) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     lines += [_row(r) for r in results]
     lines.append("")
@@ -87,11 +94,13 @@ def _results_section(results: Sequence[LevelResult], params: BenchmarkParameters
 
 
 def _row(result: LevelResult) -> str:
-    rest, free = result.rest, result.free_vibration
+    rest, quasi, free = result.rest, result.quasi_static, result.free_vibration
     return (
         f"| {rest.mesh_level.label} | {rest.node_count} | {rest.element_count} "
         f"| {rest.time_increment:.3e} | {rest.critical_time_increment:.3e} "
         f"| {rest.tension_deviation * 100:.4f} "
+        f"| {quasi.measured_stiffness:.2f} | {quasi.reference_stiffness:.2f} "
+        f"| {quasi.stiffness_error:+.4f} "
         f"| {free.measured_frequency:.2f} | {free.reference_frequency:.2f} "
         f"| {free.frequency_error:+.4f} | {free.energy_drift * 100:.4f} |"
     )

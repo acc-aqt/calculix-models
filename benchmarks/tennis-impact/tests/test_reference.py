@@ -2,7 +2,7 @@ import math
 
 import pytest
 
-from reference import fundamental_mode
+from reference import fundamental_mode, point_load_deflection
 
 TENSION = 250.0
 MASS_PER_LENGTH = 1.5e-9
@@ -38,3 +38,16 @@ def test_the_fundamental_mode_of_a_single_string_is_a_half_sine_peaking_at_one()
     assert set(mode.shape) == set(nodes)
     for n, (x, _, _) in nodes.items():
         assert mode.shape[n] == pytest.approx(math.sin(math.pi * x / LENGTH), abs=1e-9)
+
+
+@pytest.mark.parametrize("segments", [2, 10])
+def test_a_single_string_under_a_centre_load_deflects_by_the_string_formula(segments):
+    nodes, pairs, _, clamped = single_string(segments)
+    centre = segments // 2 + 1
+    force = 5.0
+
+    deflection = point_load_deflection(nodes, pairs, clamped, TENSION, centre, force)
+
+    # δ = FL/(4T): exact for the discrete string too, since it is straight between the load
+    # and the clamped ends. 5 N × 300 mm / (4 × 250 N) = 1.5 mm.
+    assert deflection == pytest.approx(1.5, rel=1e-12)

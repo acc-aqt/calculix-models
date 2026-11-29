@@ -1,5 +1,5 @@
-"""Benchmark runner: deck -> ccx -> .dat -> result records of the rest run and the
-free-vibration run for one mesh level."""
+"""Benchmark runner: deck -> ccx -> .dat -> result records of the rest run, the quasi-static
+run and the free-vibration run for one mesh level."""
 
 import math
 import os
@@ -14,7 +14,17 @@ import numpy as np
 
 from benchmark_parameters import BenchmarkParameters, MeshLevel
 from dat import History, read_printed_histories
-from deck import CENTRE_NODE, CLAMPED_ENDS, FREE_VIBRATION, REST, STRING_NODES, Deck, generate_deck
+from deck import (
+    CENTRE_NODE,
+    CLAMPED_ENDS,
+    FREE_VIBRATION,
+    QUASI_STATIC,
+    REST,
+    STRING_NODES,
+    Deck,
+    generate_deck,
+)
+from reference import point_load_deflection
 
 TENSION_GUARD_TOLERANCE = 5e-3
 """Relative tolerance of the tension guard on the rest run. At rest every clamped-end tension
@@ -73,8 +83,32 @@ class FreeVibrationResult:
 
 
 @dataclass(frozen=True)
+class QuasiStaticResult:
+    mesh_level: MeshLevel
+    centre_load: float
+    """F in N."""
+    reference_stiffness: float
+    """F / w_centre of the tension-net reference at the same discretisation, in N/mm."""
+    mean_deflection: float
+    """The mean centre-node z-displacement over the printed times of the hold window, in mm."""
+    hold_samples: int
+    """How many printed times the mean is over."""
+
+    @property
+    def measured_stiffness(self) -> float:
+        """F ÷ the mean centre deflection, in N/mm."""
+        return self.centre_load / self.mean_deflection
+
+    @property
+    def stiffness_error(self) -> float:
+        """(measured − reference) / reference in %."""
+        return (self.measured_stiffness - self.reference_stiffness) / self.reference_stiffness * 100
+
+
+@dataclass(frozen=True)
 class LevelResult:
     rest: RestRunResult
+    quasi_static: QuasiStaticResult
     free_vibration: FreeVibrationResult
 
 
@@ -127,9 +161,11 @@ def _run(command: list[str], cwd: Path | None) -> subprocess.CompletedProcess:
 def run_level(
     level: MeshLevel, params: BenchmarkParameters, work_dir: Path, ccx: Path
 ) -> LevelResult:
-    """The rest run, then the free-vibration run. Raises CcxError or GuardError."""
+    """The rest run, the quasi-static run, then the free-vibration run. Raises CcxError or
+    GuardError."""
     return LevelResult(
         run_rest(level, params, work_dir, ccx),
+        run_quasi_static(level, params, work_dir, ccx),
         run_free_vibration(level, params, work_dir, ccx),
     )
 
@@ -140,6 +176,14 @@ def run_rest(
     deck = generate_deck(params, level, REST)
     dat = run_ccx(deck, work_dir / level.name / REST, ccx)
     return rest_run_result(level, params, deck, dat)
+
+
+def run_quasi_static(
+    level: MeshLevel, params: BenchmarkParameters, work_dir: Path, ccx: Path
+) -> QuasiStaticResult:
+    deck = generate_deck(params, level, QUASI_STATIC)
+    dat = run_ccx(deck, work_dir / level.name / QUASI_STATIC, ccx)
+    return quasi_static_result(level, params, deck, dat)
 
 
 def run_free_vibration(
@@ -191,6 +235,31 @@ def _check_tension(result: RestRunResult) -> None:
             f"{result.tension_deviation:.2%} during the rest run (tolerance "
             f"{TENSION_GUARD_TOLERANCE:.1%}), so the pre-tension or the supports are wrong"
         )
+
+
+def quasi_static_result(
+    level: MeshLevel, params: BenchmarkParameters, deck: Deck, dat: Path
+) -> QuasiStaticResult:
+    """The quasi-static record of a mesh level from its deck and the .dat ccx wrote.
+
+    Raises CcxError when the .dat has no centre-node displacements in the hold window.
+    """
+    (centre,) = deck.node_sets[CENTRE_NODE]
+    history = read_printed_histories(dat).get(("displacements", CENTRE_NODE), [])
+    hold = [values[centre][2] for time, values in history if time >= deck.ramp_time]
+    if not hold:
+        raise CcxError(f"ccx printed no centre-node displacements in the hold window to {dat}")
+    clamped = set(deck.node_sets[CLAMPED_ENDS])
+    reference = point_load_deflection(
+        deck.nodes, deck.segments, clamped, params.pre_tension, centre, deck.centre_load
+    )
+    return QuasiStaticResult(
+        mesh_level=level,
+        centre_load=deck.centre_load,
+        reference_stiffness=deck.centre_load / reference,
+        mean_deflection=float(np.mean(hold)),
+        hold_samples=len(hold),
+    )
 
 
 def free_vibration_result(

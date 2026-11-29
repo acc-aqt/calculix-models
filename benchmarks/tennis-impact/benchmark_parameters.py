@@ -49,6 +49,13 @@ class BenchmarkParameters:
     """At least how many times per reference period the free-vibration run prints U and V."""
     vibration_amplitude: float
     """Peak out-of-plane displacement in mm of the free vibration, small enough to stay linear."""
+    centre_load: float
+    """F in N, the +z force at the centre node of the quasi-static run, small enough to stay
+    linear: about 0.1 mm of deflection, as in the free vibration."""
+    ramp_periods: float
+    """How many periods of the reference fundamental the quasi-static run ramps F up over."""
+    hold_periods: float
+    """How many periods the quasi-static run then holds F for; the hold window."""
 
     @property
     def string_area(self) -> float:
@@ -75,6 +82,9 @@ STRING_BED = BenchmarkParameters(
     free_vibration_periods=10.0,
     samples_per_period=25,
     vibration_amplitude=0.1,
+    centre_load=2.5,
+    ramp_periods=10.0,
+    hold_periods=5.0,
 )
 
 

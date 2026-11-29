@@ -1,5 +1,6 @@
 """CalculiX input deck for the stage-1 string bed: SPRINGA chains with built-in pre-tension,
-lumped MASS elements, clamped ends and one explicit run: the rest run or the free-vibration run.
+lumped MASS elements, clamped ends and one explicit run: the rest run, the quasi-static run or
+the free-vibration run.
 
 Axes: the bed lies in the z = 0 plane with the head centre at the origin; main strings run
 along x (the head's long axis) and cross strings along y. Main and cross strings share a node
@@ -24,6 +25,11 @@ REST = "rest"
 """No load: the clamped-end tensions must stay at T₀."""
 FREE_VIBRATION = "free"
 """The bed starts with a z-velocity shaped like the reference fundamental mode."""
+QUASI_STATIC = "quasi-static"
+"""A +z centre load is ramped up slowly, then held: the centre stiffness."""
+RUNS = (REST, QUASI_STATIC, FREE_VIBRATION)
+RAMP = "RAMP"
+"""The *AMPLITUDE of the quasi-static centre load."""
 
 Point = tuple[float, float, float]
 
@@ -48,7 +54,7 @@ class Deck:
     critical_time_increment: float
     """Δt_crit in s, the per-node bound of critical_time_increment()."""
     run: str
-    """REST or FREE_VIBRATION, also the ccx job name."""
+    """REST, QUASI_STATIC or FREE_VIBRATION, also the ccx job name."""
     fundamental: Mode
     """The tension-net reference's fundamental mode at this discretisation."""
     initial_velocities: dict[int, float]
@@ -57,6 +63,10 @@ class Deck:
     """Length of the run in s."""
     output_interval: float
     """Time in s between the printed (and .frd) results."""
+    centre_load: float = 0.0
+    """F in N at the centre node in +z; 0 except in the quasi-static run."""
+    ramp_time: float = 0.0
+    """Time in s over which F ramps linearly from 0 to its full value; then it is held."""
 
     @property
     def node_count(self) -> int:
@@ -71,8 +81,8 @@ class Deck:
 def generate_deck(params: BenchmarkParameters, level: MeshLevel, run: str = REST) -> Deck:
     if level.segments_per_bay < 1:
         raise ValueError(f"segments_per_bay must be at least 1, got {level.segments_per_bay}")
-    if run not in (REST, FREE_VIBRATION):
-        raise ValueError(f"run must be {REST!r} or {FREE_VIBRATION!r}, got {run!r}")
+    if run not in RUNS:
+        raise ValueError(f"run must be one of {RUNS}, got {run!r}")
     net = _Net(params, level)
     clamped = tuple(n for string in net.strings for n in (string[0], string[-1]))
     lengths = [_distance(net.nodes[a], net.nodes[b]) for a, b in net.segments]
@@ -83,13 +93,19 @@ def generate_deck(params: BenchmarkParameters, level: MeshLevel, run: str = REST
         net.nodes, net.segments, masses, set(clamped), params.pre_tension
     )
     period = 1 / fundamental.frequency
+    velocities, load, ramp_time = {}, 0.0, 0.0
+    sampled = max(1, math.floor(period / (params.samples_per_period * time_increment)))
     if run == REST:
         step_time = params.rest_periods * period
         frequency = max(1, math.ceil(step_time / time_increment) // OUTPUT_FRAMES)
-        velocities = {}
+    elif run == QUASI_STATIC:
+        ramp_time = params.ramp_periods * period
+        step_time = ramp_time + params.hold_periods * period
+        frequency = sampled
+        load = params.centre_load
     else:
         step_time = params.free_vibration_periods * period
-        frequency = max(1, math.floor(period / (params.samples_per_period * time_increment)))
+        frequency = sampled
         peak = 2 * math.pi * fundamental.frequency * params.vibration_amplitude
         velocities = {n: peak * fundamental.shape[n] for n in net.nodes if n not in clamped}
     node_sets = {
@@ -100,7 +116,7 @@ def generate_deck(params: BenchmarkParameters, level: MeshLevel, run: str = REST
     }
     text = _deck_text(
         net, lengths, masses, node_sets, params, run, velocities, time_increment, step_time,
-        frequency,
+        frequency, load, ramp_time,
     )  # fmt: skip
     return Deck(
         text=text,
@@ -116,6 +132,8 @@ def generate_deck(params: BenchmarkParameters, level: MeshLevel, run: str = REST
         initial_velocities=velocities,
         step_time=step_time,
         output_interval=frequency * time_increment,
+        centre_load=load,
+        ramp_time=ramp_time,
     )
 
 
@@ -225,9 +243,10 @@ def _nearest_to_centre(net: _Net) -> int:
 
 
 def _deck_text(
-    net, lengths, masses, node_sets, params, run, velocities, time_increment, step_time, frequency
-) -> str:
-    title = "rest run" if run == REST else "free-vibration run"
+    net, lengths, masses, node_sets, params, run, velocities, time_increment, step_time, frequency,
+    load, ramp_time,
+) -> str:  # fmt: skip
+    title = {REST: "rest run", QUASI_STATIC: "quasi-static run"}.get(run, "free-vibration run")
     lines = ["*HEADING", f"Tennis impact stage 1, string bed {title}", "*NODE"]
     lines += [
         f"{nid}, {x:{_NUMBER}}, {y:{_NUMBER}}, {z:{_NUMBER}}"
@@ -258,11 +277,19 @@ def _deck_text(
     for g, (_, nids) in enumerate(mass_groups.items(), start=1):
         lines += [f"*MASS, ELSET=M{g}", f"{masses[nids[0]]:{_NUMBER}}"]
     lines += ["*BOUNDARY", f"{CLAMPED_ENDS}, 1, 3"]
+    if load:
+        lines += [
+            f"*AMPLITUDE, NAME={RAMP}",
+            f"0.0, 0.0, {ramp_time:{_NUMBER}}, 1.0, {step_time:{_NUMBER}}, 1.0",
+        ]
     if velocities:
         lines.append("*INITIAL CONDITIONS, TYPE=VELOCITY")
         lines += [f"{n}, 3, {v:{_NUMBER}}" for n, v in velocities.items()]
+    loads = [f"*CLOAD, AMPLITUDE={RAMP}", f"{CENTRE_NODE}, 3, {load:{_NUMBER}}"] if load else []
     if run == REST:
         output = ["U, RF", f"*NODE PRINT, NSET={CLAMPED_ENDS}, FREQUENCY={frequency}", "RF"]
+    elif run == QUASI_STATIC:
+        output = ["U", f"*NODE PRINT, NSET={CENTRE_NODE}, FREQUENCY={frequency}", "U"]
     else:
         output = ["U, V", f"*NODE PRINT, NSET={STRING_NODES}, FREQUENCY={frequency}", "U, V"]
     increments = math.ceil(step_time / time_increment)
@@ -270,6 +297,7 @@ def _deck_text(
         f"*STEP, NLGEOM, INC={increments + 100}",
         "*DYNAMIC, EXPLICIT, DIRECT",
         f"{time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
+        *loads,
         f"*NODE FILE, FREQUENCY={frequency}",
         *output,
         "*END STEP",

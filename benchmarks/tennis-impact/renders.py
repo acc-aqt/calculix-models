@@ -3,7 +3,7 @@
 cgx does not draw SPRINGA elements from the .inp, so every script reads the .frd, where ccx
 writes them as 2-node lines. The .frd has no node sets, so each script rebuilds the clamped ends
 and the centre node with `seta`. The views are top views, x to the right and y up, except the
-deformed bed, which is tilted to show the out-of-plane swing.
+deformed beds, which are tilted to show the out-of-plane displacement.
 """
 
 import os
@@ -75,6 +75,23 @@ def peak_script(frd_name: str, node_sets: NodeSets, velocity: int, peak: int) ->
         frd_name,
         node_sets,
         [f"ds {peak} e {OUT_OF_PLANE}", "view disp", f"scal d {DEFORMATION_SCALE}", "frame"],
+        tilt=TILT,
+    )
+
+
+def hold_script(frd_name: str, node_sets: NodeSets, hold: int) -> str:
+    """The bed deformed by dataset `hold` of the quasi-static run, enlarged and tilted, coloured
+    by its z-displacement, with the loaded centre node marked."""
+    return _script(
+        frd_name,
+        node_sets,
+        [
+            f"ds {hold} e {OUT_OF_PLANE}",
+            "view disp",
+            f"scal d {DEFORMATION_SCALE}",
+            "frame",
+            "plus n CENTRE r 8",
+        ],
         tilt=TILT,
     )
 

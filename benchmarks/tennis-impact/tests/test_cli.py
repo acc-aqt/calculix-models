@@ -6,7 +6,7 @@ from broken_variants import offset_tension_variant, over_critical_variant
 from benchmark import main
 from benchmark_parameters import COARSE, STRING_BED
 from deck import generate_deck
-from runner import find_ccx, run_ccx, run_rest
+from runner import find_ccx, run_ccx, run_quasi_static, run_rest
 
 CCX = find_ccx()
 needs_ccx = pytest.mark.skipif(
@@ -30,17 +30,20 @@ def test_coarse_run_writes_a_report_with_version_parameters_coarse_row_and_no_ve
     assert "[FIGURES.md](FIGURES.md)" in text
     assert "| Pre-tension | T₀ = 250 N in every string |" in text
     assert "| Strings | 16 main × 19 cross, d = 1.3 mm |" in text
-    # Prototype: 330 nodes, 555 SPRINGA + 330 MASS elements, Δt_crit = 3.740 µs, and a
-    # reference fundamental of 776.13 Hz.
+    # Prototype: 330 nodes, 555 SPRINGA + 330 MASS elements, Δt_crit = 3.740 µs, a reference
+    # centre stiffness of 26.54 N/mm and a reference fundamental of 776.13 Hz.
     row = re.search(
         r"^\| coarse 1/bay \| 330 \| 885 \| 1\.870e-06 \| 3\.740e-06 \| (\S+) "
+        r"\| (\S+) \| 26\.54 \| (\S+) "
         r"\| (\S+) \| 776\.13 \| (\S+) \| (\S+) \|$",
         text,
         re.MULTILINE,
     )
     assert row is not None
-    tension, measured, error, drift = map(float, row.groups())
+    tension, stiffness, stiffness_error, measured, error, drift = map(float, row.groups())
     assert tension < 0.001
+    assert stiffness == pytest.approx(26.54, rel=2e-2)
+    assert abs(stiffness_error) < 2.0
     assert measured == pytest.approx(776.13, rel=1e-2)
     assert abs(error) < 1.0
     assert 0 < drift < 0.1
@@ -121,15 +124,17 @@ def test_tripped_tension_guard_stops_without_writing_a_report(tmp_path, capsys):
 
 @needs_ccx
 def test_tripped_energy_drift_guard_stops_without_writing_a_report(tmp_path, capsys):
-    # A ccx stand-in that hands back a good rest run and the free-vibration results of the
-    # over-critical deck variant, whose Δt is 1.6 × Δt_crit.
+    # A ccx stand-in that hands back good rest and quasi-static runs and the free-vibration
+    # results of the over-critical deck variant, whose Δt is 1.6 × Δt_crit.
     solved = tmp_path / "solved"
     run_rest(COARSE, STRING_BED, solved, CCX)
+    run_quasi_static(COARSE, STRING_BED, solved, CCX)
     run_ccx(over_critical_variant(STRING_BED, COARSE, factor=1.6), solved / "free", CCX)
+    good = solved / "coarse"
     ccx = fake_ccx(
         tmp_path,
-        f"cp {solved / 'coarse' / 'rest' / 'rest.dat'} {solved / 'free' / 'free.dat'} .; "
-        "echo ' Job finished'",
+        f"cp {good / 'rest' / 'rest.dat'} {good / 'quasi-static' / 'quasi-static.dat'} "
+        f"{solved / 'free' / 'free.dat'} .; echo ' Job finished'",
     )
 
     code, report = run_coarse(tmp_path, ccx)

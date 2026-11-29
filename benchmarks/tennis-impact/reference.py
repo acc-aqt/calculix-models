@@ -4,7 +4,7 @@ ccx and pure numpy.
 Every segment of a string at tension T₀ resists out-of-plane motion with stiffness T₀/L_e, so
 the out-of-plane stiffness K over the free nodes is a weighted graph Laplacian with the clamped
 ends removed. The mass M is the deck's lumped nodal masses. The fundamental is the smallest
-eigenvalue of K·φ = ω²·M·φ.
+eigenvalue of K·φ = ω²·M·φ, and a static load F at one node deflects it by w from K·w = F·e.
 """
 
 import math
@@ -41,6 +41,24 @@ def fundamental_mode(
     shape = dict.fromkeys(nodes, 0.0)
     shape.update({n: float(phi[i]) for n, i in index.items()})
     return Mode(frequency=math.sqrt(eigenvalues[0]) / (2 * math.pi), shape=shape)
+
+
+def point_load_deflection(
+    nodes: dict[int, Point],
+    segments,
+    clamped: set[int],
+    pre_tension: float,
+    node: int,
+    force: float,
+) -> float:
+    """The out-of-plane deflection in mm at `node` under a force of `force` N there, from
+    K·w = F·e_node."""
+    free = [n for n in nodes if n not in clamped]
+    index = {n: i for i, n in enumerate(free)}
+    load = np.zeros(len(free))
+    load[index[node]] = force
+    w = np.linalg.solve(_out_of_plane_stiffness(nodes, segments, index, pre_tension), load)
+    return float(w[index[node]])
 
 
 def _out_of_plane_stiffness(nodes, segments, index: dict[int, int], pre_tension: float):
