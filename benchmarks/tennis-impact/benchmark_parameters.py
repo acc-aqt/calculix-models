@@ -42,7 +42,13 @@ class BenchmarkParameters:
     safety_factor: float
     """Δt = safety factor × the critical time increment."""
     rest_periods: float
-    """Length of the rest run in single-string periods of the longest main string."""
+    """Length of the rest run in periods of the reference fundamental."""
+    free_vibration_periods: float
+    """Length of the free-vibration run in periods of the reference fundamental."""
+    samples_per_period: int
+    """At least how many times per reference period the free-vibration run prints U and V."""
+    vibration_amplitude: float
+    """Peak out-of-plane displacement in mm of the free vibration, small enough to stay linear."""
 
     @property
     def string_area(self) -> float:
@@ -66,6 +72,9 @@ STRING_BED = BenchmarkParameters(
     pre_tension=250.0,
     safety_factor=0.5,
     rest_periods=3.0,
+    free_vibration_periods=10.0,
+    samples_per_period=25,
+    vibration_amplitude=0.1,
 )
 
 

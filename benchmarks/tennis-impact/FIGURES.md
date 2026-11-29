@@ -12,10 +12,22 @@ The coarse 1/bay string bed seen from +z, x to the right along the head's long a
 
 ![Figure 2: Clamped-end reactions after the rest run](figures/fig2-reactions.png)
 
-Reaction force magnitude |RF| at the clamped ends at the end of the rest run, t = 4.863 ms: all 70 clamped ends carry 250.0 N, the pre-tension T₀ = 250 N. The free nodes carry no reaction (0 N). The colour scale is cgx's, from the smallest to the largest value shown.
+Reaction force magnitude |RF| at the clamped ends at the end of the rest run, t = 3.865 ms: all 70 clamped ends carry 250.0 N, the pre-tension T₀ = 250 N. The free nodes carry no reaction (0 N). The colour scale is cgx's, from the smallest to the largest value shown.
 
 ## Figure 3. Displacement after the rest run
 
 ![Figure 3: Displacement after the rest run](figures/fig3-displacement.png)
 
-Displacement magnitude |U| on the strings at the end of the rest run, t = 4.863 ms: the largest |U| is 0 mm. With no load and the pre-tension in equilibrium at every crossing, the bed does not move.
+Displacement magnitude |U| on the strings at the end of the rest run, t = 3.865 ms: the largest |U| is 0 mm. With no load and the pre-tension in equilibrium at every crossing, the bed does not move.
+
+## Figure 4. Initial velocity of the free-vibration run
+
+![Figure 4: Initial velocity of the free-vibration run](figures/fig4-initial-velocity.png)
+
+Out-of-plane velocity v_z on the strings at the first output of the free-vibration run, t = 50.5 µs: the initial velocity field, the reference fundamental mode (f = 776.13 Hz) scaled to ω·A = 487.7 mm/s for a 0.1 mm swing. By this time it has decayed with cos(ωt) to a peak of 473.0 mm/s without changing shape: largest in the middle of the bed and falling to 0 at the clamped ends, with no node line. The colour scale is cgx's, from the smallest to the largest value shown.
+
+## Figure 5. Free-vibration run at a peak
+
+![Figure 5: Free-vibration run at a peak](figures/fig5-peak.png)
+
+The string bed at t = 6.765 ms, the printed time at which the centre node swings furthest, w = 0.1000 mm. The displacements are drawn 300× enlarged and the view is tilted 60° from the top view; the colour is the out-of-plane displacement w. The bed bulges as one dome, the shape of the fundamental mode.

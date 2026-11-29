@@ -22,13 +22,15 @@ Units: N, mm, s, tonne (t), MPa.
 | Elements | SPRINGA chains with the pre-tension built into the spring curve, MASS elements carrying μ·L_e; see [ADR 0005](../../docs/adr/0005-string-bed-as-springa-chains.md) |
 | Procedure | `*DYNAMIC, EXPLICIT, DIRECT` with NLGEOM; Δt = 0.5 × Δt_crit |
 
-## Rest run
+## Results
 
-No load for 3 periods of the longest main string on its own, 1/f₁ = 2L/√(T₀/μ) = 1.621 ms each. Δt_crit is the smallest √(m/k) over the segments, k = EA/L_e and m the smaller free nodal mass at the segment ends. The tension guard is the largest |T − T₀| / T₀ over every clamped end and printed time; it trips above 0.5 %, and every level shown passed it.
+Each mesh level runs twice. The **rest run** applies no load for 3 periods of the reference fundamental; its tension guard is the largest |T − T₀| / T₀ over every clamped end and printed time and trips above 0.5 %. The **free-vibration run** starts the bed with a z-velocity shaped like the reference fundamental mode, swinging out to 0.1 mm, and runs for 10 periods. Its frequency f comes from the zero crossings of the centre-node displacement and is compared with the tension-net reference at the same discretisation. Its energy-drift guard is the largest |E − E₀| / E₀ of the kinetic plus spring energy, computed from the printed U and V, and trips above 1 %. Every level shown passed both guards.
 
-| Mesh level | Nodes | Elements | Δt (s) | Δt_crit (s) | Tension guard (%) |
-|---|---:|---:|---:|---:|---:|
-| coarse 1/bay | 330 | 885 | 1.381e-06 | 2.763e-06 | 0.0000 |
+Δt_crit is the smallest 2·√(m_n / R_n) over the free nodes, R_n the row sum of the node's stiffness with (EA + T₀)/L_e per attached segment: a Gershgorin bound that never exceeds the exact stability limit 2/ω_max.
+
+| Mesh level | Nodes | Elements | Δt (s) | Δt_crit (s) | Tension guard (%) | f (Hz) | f reference (Hz) | f error (%) | Energy drift (%) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| coarse 1/bay | 330 | 885 | 1.870e-06 | 3.740e-06 | 0.0000 | 776.14 | 776.13 | +0.0001 | 0.0024 |
 
 ## Verdict
 

@@ -17,7 +17,7 @@ Probes on ccx 2.24 showed that this does not work in an explicit step:
 
 - **Strings.** Each string segment is one SPRINGA element. Its `*SPRING, NONLINEAR` force–elongation curve passes through (T₀ − k·L_e, −L_e), (T₀, 0) and (T₀ + k·L_e, L_e), with k = EA/L_e. The pre-tension is in the curve, so it exists from time zero without a static step, and the string keeps its axial stiffness on both sides of zero elongation. Segments of different lengths get their own element set and curve.
 - **Mass.** MASS elements at the string nodes carry half of μ·L_e from each segment a node touches, so the bed's mass equals the strings' mass.
-- **Time increment.** ccx's automatic increment counts only solid elements, so without `DIRECT` it reports a volumetric Courant increment of about 6·10²⁹ s and takes a single step. The deck generator computes the critical time increment √(m/k) itself and passes Δt = 0.5 × that with `*DYNAMIC, EXPLICIT, DIRECT`.
+- **Time increment.** ccx's automatic increment counts only solid elements, so without `DIRECT` it reports a volumetric Courant increment of about 6·10²⁹ s and takes a single step. The deck generator computes the critical time increment itself (a per-node Gershgorin bound on 2/ω_max, see GLOSSARY.md) and passes Δt = 0.5 × that with `*DYNAMIC, EXPLICIT, DIRECT`.
 
 ## Considered options
 

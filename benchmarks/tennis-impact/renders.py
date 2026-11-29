@@ -2,7 +2,8 @@
 
 cgx does not draw SPRINGA elements from the .inp, so every script reads the .frd, where ccx
 writes them as 2-node lines. The .frd has no node sets, so each script rebuilds the clamped ends
-and the centre node with `seta`. All views are top views, x to the right and y up.
+and the centre node with `seta`. The views are top views, x to the right and y up, except the
+deformed bed, which is tilted to show the out-of-plane swing.
 """
 
 import os
@@ -17,6 +18,12 @@ SET_CHUNK = 10
 ends showed with all of them on one line."""
 MAGNITUDE = 4
 """cgx entity number of the ALL (magnitude) component of a DISP or FORC dataset."""
+OUT_OF_PLANE = 3
+"""cgx entity number of the z component of a DISP or VELO dataset."""
+DEFORMATION_SCALE = 300
+"""How many times enlarged the deformed bed is drawn; a 0.1 mm swing then shows as 30 mm."""
+TILT = 60
+"""Degrees the deformed bed's view is tilted from the top view."""
 CGX_TIMEOUT = 60
 """Seconds before an unfinished cgx is killed; cgx -b does not always exit on `quit`."""
 HCPY = "hcpy_1.png"
@@ -57,12 +64,28 @@ def displacement_script(
     return _script(frd_name, node_sets, [f"ds {displacement} e {MAGNITUDE}"])
 
 
-def _script(frd_name: str, node_sets: NodeSets, view: list[str]) -> str:
+def velocity_script(frd_name: str, node_sets: NodeSets, velocity: int, peak: int) -> str:
+    """The z-velocity of dataset `velocity` as a fringe plot on the strings."""
+    return _script(frd_name, node_sets, [f"ds {velocity} e {OUT_OF_PLANE}"])
+
+
+def peak_script(frd_name: str, node_sets: NodeSets, velocity: int, peak: int) -> str:
+    """The bed deformed by dataset `peak`, enlarged and tilted, coloured by its z-displacement."""
+    return _script(
+        frd_name,
+        node_sets,
+        [f"ds {peak} e {OUT_OF_PLANE}", "view disp", f"scal d {DEFORMATION_SCALE}", "frame"],
+        tilt=TILT,
+    )
+
+
+def _script(frd_name: str, node_sets: NodeSets, view: list[str], tilt: int = 0) -> str:
     lines = [
         f"read {frd_name}",
         *set_commands("CLAMPED", node_sets[CLAMPED_ENDS]),
         *set_commands("CENTRE", node_sets[CENTRE_NODE]),
         "rot z",
+        *([f"rot u {tilt}"] if tilt else []),
         "frame",
         *view,
         "hcpy png",

@@ -1,8 +1,8 @@
 """Render the figures with cgx and write FIGURES.md from the solver output benchmark.py left.
 
 Each entry of FIGURES renders one PNG from a cgx script and captions it; the figures page lists
-them in order. Exit codes: 0 figures written, 1 the rest run's results are missing, 2 cgx
-missing or failed (nothing written in either case).
+them in order. Exit codes: 0 figures written, 1 the results of the rest or free-vibration run are
+missing, 2 cgx missing or failed (nothing written in either case).
 """
 
 import argparse
@@ -12,15 +12,19 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from benchmark_parameters import MESH_LEVELS, STRING_BED, MeshLevel
-from deck import CENTRE_NODE, CLAMPED_ENDS, Deck, generate_deck
-from frd import Dataset, last_dataset, read_frd_datasets
+from deck import CENTRE_NODE, CLAMPED_ENDS, FREE_VIBRATION, REST, Deck, generate_deck
+from frd import Dataset, first_dataset, last_dataset, read_frd_datasets
 from renders import (
+    DEFORMATION_SCALE,
+    TILT,
     CgxError,
     displacement_script,
     find_cgx,
     model_script,
+    peak_script,
     reaction_script,
     render,
+    velocity_script,
 )
 from runner import result_files
 
@@ -29,20 +33,25 @@ LEVELS_BY_NAME = {level.name: level for level in MESH_LEVELS}
 
 
 @dataclass(frozen=True)
-class RestRunOutput:
+class RunOutput:
     level: MeshLevel
     deck: Deck
-    displacement: Dataset
-    """The last DISP frame of the rest run."""
-    reaction: Dataset
-    """The last FORC frame of the rest run."""
+    frd: Path
+    datasets: dict[str, int]
+    """The cgx `ds` number of each dataset the figures show, by name: for the rest run the last
+    DISP ("displacement") and FORC ("reaction") frames, for the free-vibration run the first
+    VELO frame ("velocity") and the DISP frame where the centre node swings furthest ("peak")."""
+    frames: list[Dataset]
+
+    def dataset(self, name: str) -> Dataset:
+        return self.frames[self.datasets[name] - 1]
 
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     level = LEVELS_BY_NAME[args.level]
-    frd, dat = result_files(level, args.work_dir)
-    missing = [path for path in (frd, dat) if not path.is_file()]
+    files = {run: result_files(level, args.work_dir, run) for run in (REST, FREE_VIBRATION)}
+    missing = [path for pair in files.values() for path in pair if not path.is_file()]
     if missing:
         listed = "\n".join(f"  {path}" for path in missing)
         print(
@@ -55,24 +64,20 @@ def main(argv: list[str] | None = None) -> int:
         print("cgx not found (set CGX or put cgx on PATH); no figures written", file=sys.stderr)
         return 2
 
-    datasets = read_frd_datasets(frd)
-    numbers = {
-        "displacement": last_dataset(datasets, "DISP"),
-        "reaction": last_dataset(datasets, "FORC"),
-    }
-    output = RestRunOutput(
-        level,
-        generate_deck(STRING_BED, level),
-        datasets[numbers["displacement"] - 1],
-        datasets[numbers["reaction"] - 1],
-    )
+    outputs = {run: _run_output(level, run, frd) for run, (frd, _) in files.items()}
     staged = []
     try:
-        for number, slug, title, script, caption in FIGURES:
+        for number, slug, title, run, script, caption in FIGURES:
+            output = outputs[run]
             name = f"fig{number}-{slug}.png"
-            png = frd.parent / name
+            png = output.frd.parent / name
             print(f"Rendering {name} ...", flush=True)
-            render(script(frd.name, output.deck.node_sets, **numbers), frd, png, cgx)
+            render(
+                script(output.frd.name, output.deck.node_sets, **output.datasets),
+                output.frd,
+                png,
+                cgx,
+            )
             staged.append((png, _figure_section(number, title, name, caption(output))))
     except CgxError as error:
         print(f"{error}\nStopped; no figures written.", file=sys.stderr)
@@ -88,7 +93,27 @@ def main(argv: list[str] | None = None) -> int:
     return 0
 
 
-def model_caption(output: RestRunOutput) -> str:
+def _run_output(level: MeshLevel, run: str, frd: Path) -> RunOutput:
+    deck = generate_deck(STRING_BED, level, run)
+    frames = read_frd_datasets(frd)
+    if run == REST:
+        datasets = {
+            "displacement": last_dataset(frames, "DISP"),
+            "reaction": last_dataset(frames, "FORC"),
+        }
+    else:
+        (centre,) = deck.node_sets[CENTRE_NODE]
+        datasets = {
+            "velocity": first_dataset(frames, "VELO"),
+            "peak": max(
+                (n for n, frame in enumerate(frames, start=1) if frame.name == "DISP"),
+                key=lambda n: abs(frames[n - 1].values[centre][2]),
+            ),
+        }
+    return RunOutput(level, deck, frd, datasets, frames)
+
+
+def model_caption(output: RunOutput) -> str:
     deck = output.deck
     (centre,) = deck.node_sets[CENTRE_NODE]
     x, y = (f"{v:.2f}".rstrip("0").rstrip(".").replace("-", "−") for v in deck.nodes[centre][:2])
@@ -104,9 +129,10 @@ def model_caption(output: RestRunOutput) -> str:
     )
 
 
-def reaction_caption(output: RestRunOutput) -> str:
+def reaction_caption(output: RunOutput) -> str:
+    reaction = output.dataset("reaction")
     clamped = output.deck.node_sets[CLAMPED_ENDS]
-    magnitudes = [math.hypot(*output.reaction.values[n]) for n in clamped]
+    magnitudes = [math.hypot(*reaction.values[n]) for n in clamped]
     low, high = min(magnitudes), max(magnitudes)
     carried = (
         f"all {len(clamped)} clamped ends carry {high:.1f} N"
@@ -115,33 +141,88 @@ def reaction_caption(output: RestRunOutput) -> str:
     )
     return (
         f"Reaction force magnitude |RF| at the clamped ends at the end of the rest run, "
-        f"t = {output.reaction.time * 1e3:.3f} ms: {carried}, the pre-tension "
+        f"t = {reaction.time * 1e3:.3f} ms: {carried}, the pre-tension "
         f"T₀ = {STRING_BED.pre_tension:g} N. The free nodes carry no reaction (0 N). The colour "
         "scale is cgx's, from the smallest to the largest value shown."
     )
 
 
-def displacement_caption(output: RestRunOutput) -> str:
-    largest = max(math.hypot(*u) for u in output.displacement.values.values())
+def displacement_caption(output: RunOutput) -> str:
+    displacement = output.dataset("displacement")
+    largest = max(math.hypot(*u) for u in displacement.values.values())
     return (
         f"Displacement magnitude |U| on the strings at the end of the rest run, "
-        f"t = {output.displacement.time * 1e3:.3f} ms: the largest |U| is {largest:.3g} mm. With "
+        f"t = {displacement.time * 1e3:.3f} ms: the largest |U| is {largest:.3g} mm. With "
         "no load and the pre-tension in equilibrium at every crossing, the bed does not move."
     )
 
 
+def velocity_caption(output: RunOutput) -> str:
+    velocity = output.dataset("velocity")
+    fundamental = output.deck.fundamental
+    omega = 2 * math.pi * fundamental.frequency
+    largest = max(v[2] for v in velocity.values.values())
+    amplitude = STRING_BED.vibration_amplitude
+    return (
+        f"Out-of-plane velocity v_z on the strings at the first output of the free-vibration "
+        f"run, t = {velocity.time * 1e6:.1f} µs: the initial velocity field, the reference "
+        f"fundamental mode (f = {fundamental.frequency:.2f} Hz) scaled to ω·A = "
+        f"{omega * amplitude:.1f} mm/s for a {amplitude:g} mm swing. By this time it has "
+        f"decayed with cos(ωt) to a peak of {largest:.1f} mm/s without changing shape: "
+        "largest in the middle of the bed and falling to 0 at the "
+        "clamped ends, with no node line. The colour scale is cgx's, from the smallest to the "
+        "largest value shown."
+    )
+
+
+def peak_caption(output: RunOutput) -> str:
+    peak = output.dataset("peak")
+    (centre,) = output.deck.node_sets[CENTRE_NODE]
+    return (
+        f"The string bed at t = {peak.time * 1e3:.3f} ms, the printed time at which the centre "
+        f"node swings furthest, w = {peak.values[centre][2]:.4f} mm. The displacements are drawn "
+        f"{DEFORMATION_SCALE}× enlarged and the view is tilted {TILT}° from the top view; the "
+        "colour is the out-of-plane displacement w. The bed bulges as one dome, the shape of the "
+        "fundamental mode."
+    )
+
+
 FIGURES = (
-    (1, "model", "String bed", model_script, model_caption),
-    (2, "reactions", "Clamped-end reactions after the rest run", reaction_script, reaction_caption),
+    (1, "model", "String bed", REST, model_script, model_caption),
+    (
+        2,
+        "reactions",
+        "Clamped-end reactions after the rest run",
+        REST,
+        reaction_script,
+        reaction_caption,
+    ),
     (
         3,
         "displacement",
         "Displacement after the rest run",
+        REST,
         displacement_script,
         displacement_caption,
     ),
+    (
+        4,
+        "initial-velocity",
+        "Initial velocity of the free-vibration run",
+        FREE_VIBRATION,
+        velocity_script,
+        velocity_caption,
+    ),
+    (
+        5,
+        "peak",
+        "Free-vibration run at a peak",
+        FREE_VIBRATION,
+        peak_script,
+        peak_caption,
+    ),
 )
-"""(number, file slug, title, cgx script, caption)."""
+"""(number, file slug, title, run, cgx script, caption)."""
 
 
 def _figure_section(number: int, title: str, name: str, caption: str) -> str:

@@ -1,5 +1,5 @@
 """CalculiX input deck for the stage-1 string bed: SPRINGA chains with built-in pre-tension,
-lumped MASS elements, clamped ends and an explicit rest run.
+lumped MASS elements, clamped ends and one explicit run: the rest run or the free-vibration run.
 
 Axes: the bed lies in the z = 0 plane with the head centre at the origin; main strings run
 along x (the head's long axis) and cross strings along y. Main and cross strings share a node
@@ -11,6 +11,7 @@ import math
 from dataclasses import dataclass
 
 from benchmark_parameters import BenchmarkParameters, Ellipse, MeshLevel
+from reference import Mode, fundamental_mode
 
 CLAMPED_ENDS = "CLAMPED"
 CENTRE_NODE = "CENTRE"
@@ -18,6 +19,11 @@ CENTRE_NODE = "CENTRE"
 CROSSINGS = "CROSSING"
 STRING_NODES = "NALL"
 SPRINGS = "SPRINGS"
+
+REST = "rest"
+"""No load: the clamped-end tensions must stay at T₀."""
+FREE_VIBRATION = "free"
+"""The bed starts with a z-velocity shaped like the reference fundamental mode."""
 
 Point = tuple[float, float, float]
 
@@ -40,9 +46,17 @@ class Deck:
     time_increment: float
     """Δt in s, the safety factor times the critical time increment."""
     critical_time_increment: float
-    """Δt_crit = min √(m/k) over the segments in s, see critical_time_increment()."""
+    """Δt_crit in s, the per-node bound of critical_time_increment()."""
+    run: str
+    """REST or FREE_VIBRATION, also the ccx job name."""
+    fundamental: Mode
+    """The tension-net reference's fundamental mode at this discretisation."""
+    initial_velocities: dict[int, float]
+    """The initial z-velocity in mm/s at each free node; empty for the rest run."""
     step_time: float
-    """Length of the rest run in s."""
+    """Length of the run in s."""
+    output_interval: float
+    """Time in s between the printed (and .frd) results."""
 
     @property
     def node_count(self) -> int:
@@ -54,23 +68,40 @@ class Deck:
         return len(self.segments) + len(self.nodal_masses)
 
 
-def generate_deck(params: BenchmarkParameters, level: MeshLevel) -> Deck:
+def generate_deck(params: BenchmarkParameters, level: MeshLevel, run: str = REST) -> Deck:
     if level.segments_per_bay < 1:
         raise ValueError(f"segments_per_bay must be at least 1, got {level.segments_per_bay}")
+    if run not in (REST, FREE_VIBRATION):
+        raise ValueError(f"run must be {REST!r} or {FREE_VIBRATION!r}, got {run!r}")
     net = _Net(params, level)
     clamped = tuple(n for string in net.strings for n in (string[0], string[-1]))
     lengths = [_distance(net.nodes[a], net.nodes[b]) for a, b in net.segments]
     masses = _nodal_masses(net, lengths, params.mass_per_length)
     critical = critical_time_increment(net.segments, lengths, masses, set(clamped), params)
     time_increment = params.safety_factor * critical
-    step_time = params.rest_periods * single_string_period(params)
+    fundamental = fundamental_mode(
+        net.nodes, net.segments, masses, set(clamped), params.pre_tension
+    )
+    period = 1 / fundamental.frequency
+    if run == REST:
+        step_time = params.rest_periods * period
+        frequency = max(1, math.ceil(step_time / time_increment) // OUTPUT_FRAMES)
+        velocities = {}
+    else:
+        step_time = params.free_vibration_periods * period
+        frequency = max(1, math.floor(period / (params.samples_per_period * time_increment)))
+        peak = 2 * math.pi * fundamental.frequency * params.vibration_amplitude
+        velocities = {n: peak * fundamental.shape[n] for n in net.nodes if n not in clamped}
     node_sets = {
         STRING_NODES: tuple(net.nodes),
         CLAMPED_ENDS: clamped,
         CROSSINGS: tuple(net.crossings.values()),
         CENTRE_NODE: (_nearest_to_centre(net),),
     }
-    text = _deck_text(net, lengths, masses, node_sets, params, time_increment, step_time)
+    text = _deck_text(
+        net, lengths, masses, node_sets, params, run, velocities, time_increment, step_time,
+        frequency,
+    )  # fmt: skip
     return Deck(
         text=text,
         nodes=net.nodes,
@@ -80,30 +111,31 @@ def generate_deck(params: BenchmarkParameters, level: MeshLevel) -> Deck:
         node_sets=node_sets,
         time_increment=time_increment,
         critical_time_increment=critical,
+        run=run,
+        fundamental=fundamental,
+        initial_velocities=velocities,
         step_time=step_time,
+        output_interval=frequency * time_increment,
     )
 
 
 def critical_time_increment(
     segments, lengths, masses: dict[int, float], clamped: set[int], params: BenchmarkParameters
 ) -> float:
-    """min over segments of √(m/k), with k = EA/L_e and m the smaller mass of the segment's
-    free end nodes. A clamped node does not move, so its mass does not count."""
-    return min(
-        math.sqrt(
-            min(masses[n] for n in pair if n not in clamped) * length / params.axial_stiffness
-        )
-        for pair, length in zip(segments, lengths, strict=True)
-    )
+    """min over free nodes of 2·√(m_n / R_n), the Gershgorin bound on 2/ω_max, so it never
+    exceeds the exact limit of the assembled stiffness and lumped mass.
 
-
-def single_string_period(params: BenchmarkParameters) -> float:
-    """1/f₁ of the longest main string on its own, f₁ = (1/2L)·√(T₀/μ)."""
-    longest = 2 * max(
-        _half_chord(params.head.semi_axis_x, params.head.semi_axis_y, y)
-        for y in _positions(params.strings.main_count, params.head.semi_axis_y)
-    )
-    return 2 * longest / math.sqrt(params.pre_tension / params.mass_per_length)
+    R_n is the row sum of the node's stiffness: every attached segment adds k = (EA + T₀)/L_e,
+    the axial and the pre-tension stiffness, to the diagonal and once more as the coupling to
+    its other end, unless that end is clamped. Counting the clamped coupling too, 2·Σk, gives
+    2.81 µs on coarse against the exact 5.16 µs, because of the short segments at the frame;
+    this row sum gives 3.74 µs."""
+    row_sums = dict.fromkeys(masses, 0.0)
+    for (a, b), length in zip(segments, lengths, strict=True):
+        k = (params.axial_stiffness + params.pre_tension) / length
+        for node, other in ((a, b), (b, a)):
+            row_sums[node] += k if other in clamped else 2 * k
+    return min(2 * math.sqrt(masses[n] / row_sums[n]) for n in masses if n not in clamped)
 
 
 class _Net:
@@ -192,8 +224,11 @@ def _nearest_to_centre(net: _Net) -> int:
     )
 
 
-def _deck_text(net, lengths, masses, node_sets, params, time_increment, step_time) -> str:
-    lines = ["*HEADING", "Tennis impact stage 1, string bed rest run", "*NODE"]
+def _deck_text(
+    net, lengths, masses, node_sets, params, run, velocities, time_increment, step_time, frequency
+) -> str:
+    title = "rest run" if run == REST else "free-vibration run"
+    lines = ["*HEADING", f"Tennis impact stage 1, string bed {title}", "*NODE"]
     lines += [
         f"{nid}, {x:{_NUMBER}}, {y:{_NUMBER}}, {z:{_NUMBER}}"
         for nid, (x, y, z) in net.nodes.items()
@@ -222,18 +257,21 @@ def _deck_text(net, lengths, masses, node_sets, params, time_increment, step_tim
         ]
     for g, (_, nids) in enumerate(mass_groups.items(), start=1):
         lines += [f"*MASS, ELSET=M{g}", f"{masses[nids[0]]:{_NUMBER}}"]
+    lines += ["*BOUNDARY", f"{CLAMPED_ENDS}, 1, 3"]
+    if velocities:
+        lines.append("*INITIAL CONDITIONS, TYPE=VELOCITY")
+        lines += [f"{n}, 3, {v:{_NUMBER}}" for n, v in velocities.items()]
+    if run == REST:
+        output = ["U, RF", f"*NODE PRINT, NSET={CLAMPED_ENDS}, FREQUENCY={frequency}", "RF"]
+    else:
+        output = ["U, V", f"*NODE PRINT, NSET={STRING_NODES}, FREQUENCY={frequency}", "U, V"]
     increments = math.ceil(step_time / time_increment)
-    frequency = max(1, increments // OUTPUT_FRAMES)
     lines += [
-        "*BOUNDARY",
-        f"{CLAMPED_ENDS}, 1, 3",
         f"*STEP, NLGEOM, INC={increments + 100}",
         "*DYNAMIC, EXPLICIT, DIRECT",
         f"{time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
         f"*NODE FILE, FREQUENCY={frequency}",
-        "U, RF",
-        f"*NODE PRINT, NSET={CLAMPED_ENDS}, FREQUENCY={frequency}",
-        "RF",
+        *output,
         "*END STEP",
     ]
     return "\n".join(lines) + "\n"

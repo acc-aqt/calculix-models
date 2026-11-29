@@ -11,7 +11,7 @@ from pathlib import Path
 
 from benchmark_parameters import MESH_LEVELS, STRING_BED
 from report import VERDICT_TEXT, render_report
-from runner import CcxError, ccx_version, find_ccx, run_rest
+from runner import CcxError, ccx_version, find_ccx, run_level
 
 HERE = Path(__file__).resolve().parent
 LEVELS_BY_NAME = {level.name: level for level in MESH_LEVELS}
@@ -30,8 +30,8 @@ def main(argv: list[str] | None = None) -> int:
         version = ccx_version(ccx)
         results = []
         for name in args.levels:
-            print(f"Running mesh level {name}, rest run ...", flush=True)
-            results.append(run_rest(LEVELS_BY_NAME[name], STRING_BED, args.work_dir, ccx))
+            print(f"Running mesh level {name}, rest and free-vibration runs ...", flush=True)
+            results.append(run_level(LEVELS_BY_NAME[name], STRING_BED, args.work_dir, ccx))
     except CcxError as error:
         print(f"{error}\nStopped; no report written.", file=sys.stderr)
         return 2

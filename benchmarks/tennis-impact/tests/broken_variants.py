@@ -2,7 +2,8 @@
 
 from dataclasses import replace
 
-from deck import Deck
+from benchmark_parameters import BenchmarkParameters, MeshLevel
+from deck import FREE_VIBRATION, Deck, generate_deck
 
 
 def offset_tension_variant(deck: Deck, shift: float) -> Deck:
@@ -18,3 +19,9 @@ def offset_tension_variant(deck: Deck, shift: float) -> Deck:
             line = f"{force + shift:.12e}, {elongation:.12e}"
         lines.append(line)
     return replace(deck, text="\n".join(lines) + "\n")
+
+
+def over_critical_variant(params: BenchmarkParameters, level: MeshLevel, factor: float) -> Deck:
+    """The free-vibration deck with Δt = `factor` × Δt_crit. Δt_crit is within 1.5× of the exact
+    stability limit on coarse, so a factor of 1.6 steps past it and the run blows up."""
+    return generate_deck(replace(params, safety_factor=factor), level, FREE_VIBRATION)

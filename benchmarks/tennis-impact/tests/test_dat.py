@@ -47,3 +47,48 @@ def test_a_dat_without_tables_has_no_histories(tmp_path):
     path = tmp_path / "job.dat"
     path.write_text("\n                        S T E P       1\n")
     assert read_printed_histories(path) == {}
+
+
+FREE_VIBRATION_DAT = """
+                        S T E P       1
+
+
+                                INCREMENT    27
+
+
+ displacements (vx,vy,vz) for set NALL and time  0.5048586E-04
+
+         1  0.000000E+00  0.000000E+00  0.000000E+00
+         2 -1.424290E-08 -4.150862E-09  9.966932E-04
+
+ velocities (vx,vy,vz) for set NALL and time  0.5048586E-04
+
+         1  0.000000E+00  0.000000E+00  0.000000E+00
+         2 -3.101234E-04  1.000000E-05  1.952219E+01
+
+                                INCREMENT    54
+
+
+ displacements (vx,vy,vz) for set NALL and time  0.1009717E-03
+
+         1  0.000000E+00  0.000000E+00  0.000000E+00
+         2 -5.000000E-08 -1.000000E-08  1.900000E-03
+
+ velocities (vx,vy,vz) for set NALL and time  0.1009717E-03
+
+         1  0.000000E+00  0.000000E+00  0.000000E+00
+         2 -1.000000E-04  2.000000E-05  1.700000E+01
+"""
+
+
+def test_displacement_and_velocity_histories_of_one_set_are_read_side_by_side(tmp_path):
+    path = tmp_path / "free.dat"
+    path.write_text(FREE_VIBRATION_DAT)
+
+    histories = read_printed_histories(path)
+
+    u, v = histories["displacements", "NALL"], histories["velocities", "NALL"]
+    assert [t for t, _ in u] == [t for t, _ in v] == pytest.approx([0.5048586e-4, 0.1009717e-3])
+    assert u[0][1][2] == (-1.42429e-8, -4.150862e-9, 9.966932e-4)
+    assert v[0][1][2] == (-3.101234e-4, 1e-5, 19.52219)
+    assert v[1][1] == {1: (0.0, 0.0, 0.0), 2: (-1e-4, 2e-5, 17.0)}

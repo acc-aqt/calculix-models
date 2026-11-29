@@ -2,7 +2,17 @@ import pytest
 
 from benchmark_parameters import COARSE, STRING_BED
 from deck import CENTRE_NODE, CLAMPED_ENDS, generate_deck
-from renders import displacement_script, model_script, reaction_script, set_commands
+from renders import (
+    displacement_script,
+    model_script,
+    peak_script,
+    reaction_script,
+    set_commands,
+    velocity_script,
+)
+
+REST_DATASETS = {"displacement": 121, "reaction": 122}
+FREE_VIBRATION_DATASETS = {"velocity": 2, "peak": 267}
 
 
 def set_members(script: str, name: str) -> list[int]:
@@ -23,13 +33,22 @@ def test_long_node_sets_are_built_in_chunks_cgx_reads_whole():
     assert set_members("\n".join(lines), "CLAMPED") == list(range(1, 71))
 
 
-@pytest.mark.parametrize("script", [model_script, reaction_script, displacement_script])
-def test_every_script_reads_the_frd_and_rebuilds_the_clamped_ends_and_centre_node(script):
+@pytest.mark.parametrize(
+    ("script", "datasets"),
+    [
+        (model_script, REST_DATASETS),
+        (reaction_script, REST_DATASETS),
+        (displacement_script, REST_DATASETS),
+        (velocity_script, FREE_VIBRATION_DATASETS),
+        (peak_script, FREE_VIBRATION_DATASETS),
+    ],
+)
+def test_every_script_reads_the_frd_and_rebuilds_the_clamped_ends_and_centre_node(script, datasets):
     deck = generate_deck(STRING_BED, COARSE)
 
-    text = script("rest.frd", deck.node_sets, displacement=121, reaction=122)
+    text = script("job.frd", deck.node_sets, **datasets)
 
-    assert text.splitlines()[0] == "read rest.frd"
+    assert text.splitlines()[0] == "read job.frd"
     assert set_members(text, "CLAMPED") == list(deck.node_sets[CLAMPED_ENDS])
     assert set_members(text, "CENTRE") == list(deck.node_sets[CENTRE_NODE])
     assert "hcpy png" in text
@@ -41,3 +60,12 @@ def test_result_scripts_show_the_chosen_datasets_magnitude():
 
     assert "ds 121 e 4" in displacement_script("rest.frd", sets, displacement=121, reaction=122)
     assert "ds 122 e 4" in reaction_script("rest.frd", sets, displacement=121, reaction=122)
+
+
+def test_free_vibration_scripts_show_the_out_of_plane_component_of_their_dataset():
+    sets = generate_deck(STRING_BED, COARSE).node_sets
+
+    assert "ds 2 e 3" in velocity_script("free.frd", sets, **FREE_VIBRATION_DATASETS)
+    peak = peak_script("free.frd", sets, **FREE_VIBRATION_DATASETS)
+    assert "ds 267 e 3" in peak
+    assert "view disp" in peak

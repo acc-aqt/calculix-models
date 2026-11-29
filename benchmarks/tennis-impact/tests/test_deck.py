@@ -2,10 +2,11 @@ import math
 from collections import Counter
 from dataclasses import replace
 
+import numpy as np
 import pytest
 
 from benchmark_parameters import COARSE, STRING_BED, MeshLevel
-from deck import CENTRE_NODE, CLAMPED_ENDS, CROSSINGS, generate_deck
+from deck import CENTRE_NODE, CLAMPED_ENDS, CROSSINGS, FREE_VIBRATION, generate_deck
 
 
 @pytest.fixture(scope="module")
@@ -68,12 +69,14 @@ def one_crossing_bed(segments_per_bay=1):
     return params, generate_deck(params, MeshLevel("test", segments_per_bay))
 
 
-def test_time_increment_is_half_the_critical_increment_of_the_stiffest_lightest_pair():
+def test_time_increment_is_half_the_per_node_critical_increment():
     params, deck = one_crossing_bed()
     # Bays of 165 mm (main) and 124 mm (cross). The only free node is the crossing, carrying
-    # μ(165 + 124); the stiffest spring is a cross bay, k = EA/124.
-    mu, ea = params.mass_per_length, params.axial_stiffness
-    critical = math.sqrt(mu * (165 + 124) * 124 / ea)
+    # μ(165 + 124) on two main and two cross segments, each (EA + T₀)/L_e stiff. All four lead
+    # to the clamped frame, so its Gershgorin row sum is just their stiffness.
+    mu, k_l = params.mass_per_length, params.axial_stiffness + params.pre_tension
+    row_sum = 2 * k_l / 165 + 2 * k_l / 124
+    critical = 2 * math.sqrt(mu * (165 + 124) / row_sum)
     assert deck.critical_time_increment == pytest.approx(critical, rel=1e-12)
     assert deck.time_increment == pytest.approx(0.5 * critical, rel=1e-12)
     assert sum(deck.nodal_masses.values()) == pytest.approx(mu * (330 + 248), rel=1e-12)
@@ -81,15 +84,92 @@ def test_time_increment_is_half_the_critical_increment_of_the_stiffest_lightest_
 
 def test_split_bays_shrink_the_critical_increment():
     params, deck = one_crossing_bed(segments_per_bay=2)
-    # Cross half-bays of 62 mm; the node between the frame and the crossing carries μ·62.
-    mu, ea = params.mass_per_length, params.axial_stiffness
-    assert deck.critical_time_increment == pytest.approx(math.sqrt(mu * 62 * 62 / ea))
+    # Half-bays of 82.5 mm (main) and 62 mm (cross). The crossing carries μ(82.5 + 62) on four
+    # segments to free nodes, row sum 2·Σk; it just beats the cross mid-bay nodes, μ·62 on a
+    # row sum of 3·k_l/62.
+    mu, k_l = params.mass_per_length, params.axial_stiffness + params.pre_tension
+    row_sum = 2 * (2 * k_l / 82.5 + 2 * k_l / 62)
+    assert deck.critical_time_increment == pytest.approx(2 * math.sqrt(mu * (82.5 + 62) / row_sum))
     assert deck.node_count == 9
     assert len(deck.segments) == 8
 
 
-def test_rest_run_lasts_the_set_number_of_single_string_periods_of_the_longest_main_string():
+def exact_critical_time_increment(deck, params):
+    """2/ω_max of the assembled 3D tangent stiffness and lumped mass of the free nodes. A
+    segment along unit vector n contributes (EA/L_e)·n⊗n + (T₀/L_e)·(I − n⊗n)."""
+    clamped = set(deck.node_sets[CLAMPED_ENDS])
+    free = [n for n in deck.nodes if n not in clamped]
+    index = {n: i for i, n in enumerate(free)}
+    stiffness = np.zeros((3 * len(free), 3 * len(free)))
+    for a, b in deck.segments:
+        d = np.subtract(deck.nodes[b], deck.nodes[a])
+        length = np.linalg.norm(d)
+        nn = np.outer(d, d) / length**2
+        block = (params.axial_stiffness * nn + params.pre_tension * (np.eye(3) - nn)) / length
+        for p, q, sign in ((a, a, 1), (b, b, 1), (a, b, -1), (b, a, -1)):
+            if p in index and q in index:
+                i, j = 3 * index[p], 3 * index[q]
+                stiffness[i : i + 3, j : j + 3] += sign * block
+    scale = 1 / np.sqrt(np.repeat([deck.nodal_masses[n] for n in free], 3))
+    omega_max = math.sqrt(np.linalg.eigvalsh(scale[:, None] * stiffness * scale[None, :])[-1])
+    return 2 / omega_max
+
+
+@pytest.mark.parametrize("segments_per_bay", [1, 2, 4])
+def test_critical_increment_never_exceeds_the_exact_stability_limit(segments_per_bay):
+    deck = generate_deck(STRING_BED, MeshLevel("test", segments_per_bay))
+    assert deck.critical_time_increment <= exact_critical_time_increment(deck, STRING_BED)
+
+
+def test_critical_increment_is_within_one_and_a_half_times_the_exact_limit_on_coarse(
+    coarse_deck,
+):
+    exact = exact_critical_time_increment(coarse_deck, STRING_BED)
+    # The issue's exact coarse limit: 5.16 µs.
+    assert exact == pytest.approx(5.16e-6, rel=2e-3)
+    assert coarse_deck.critical_time_increment > exact / 1.5
+
+
+def test_reference_fundamental_of_one_crossing_is_its_single_spring_mass_frequency():
     params, deck = one_crossing_bed()
-    # The main string along y = 0 is 330 mm, so f₁ = √(T₀/μ) / 660 mm.
-    period = 660 / math.sqrt(params.pre_tension / params.mass_per_length)
+    # One free node of mass μ(165 + 124) on out-of-plane stiffness T₀(2/165 + 2/124).
+    mu, t0 = params.mass_per_length, params.pre_tension
+    omega = math.sqrt(t0 * (2 / 165 + 2 / 124) / (mu * (165 + 124)))
+    assert deck.fundamental.frequency == pytest.approx(omega / (2 * math.pi), rel=1e-12)
+
+
+def test_rest_run_lasts_the_set_number_of_reference_periods():
+    params, deck = one_crossing_bed()
+    mu, t0 = params.mass_per_length, params.pre_tension
+    period = 2 * math.pi / math.sqrt(t0 * (2 / 165 + 2 / 124) / (mu * (165 + 124)))
     assert deck.step_time == pytest.approx(params.rest_periods * period)
+    assert deck.initial_velocities == {}
+
+
+@pytest.fixture(scope="module")
+def free_vibration_deck():
+    return generate_deck(STRING_BED, COARSE, FREE_VIBRATION)
+
+
+def test_free_vibration_starts_from_the_reference_mode_with_the_set_peak_amplitude(
+    free_vibration_deck,
+):
+    deck = free_vibration_deck
+    shape = deck.fundamental.shape
+    peak = max(deck.initial_velocities.values())
+    # A mode starting from rest position with velocity ω·A·φ swings out to A·φ.
+    omega = 2 * math.pi * deck.fundamental.frequency
+    assert peak == pytest.approx(omega * STRING_BED.vibration_amplitude)
+    clamped = set(deck.node_sets[CLAMPED_ENDS])
+    assert set(deck.initial_velocities) == set(deck.nodes) - clamped
+    for n, v in deck.initial_velocities.items():
+        assert v == pytest.approx(peak * shape[n], abs=1e-12 * peak)
+    assert all(shape[n] > 0 for n in deck.initial_velocities)
+
+
+def test_free_vibration_runs_ten_periods_with_at_least_20_samples_each(free_vibration_deck):
+    deck = free_vibration_deck
+    period = 1 / deck.fundamental.frequency
+    assert deck.step_time >= 10 * period
+    assert deck.output_interval <= period / 20
+    assert deck.output_interval >= deck.time_increment

@@ -43,12 +43,21 @@ def read_frd_datasets(path: Path) -> list[Dataset]:
     return datasets
 
 
+def first_dataset(datasets: list[Dataset], name: str) -> int:
+    """The cgx `ds` number (1-based, in file order) of the first dataset called `name`."""
+    return _numbers(datasets, name)[0]
+
+
 def last_dataset(datasets: list[Dataset], name: str) -> int:
     """The cgx `ds` number (1-based, in file order) of the last dataset called `name`."""
+    return _numbers(datasets, name)[-1]
+
+
+def _numbers(datasets: list[Dataset], name: str) -> list[int]:
     numbers = [n for n, dataset in enumerate(datasets, start=1) if dataset.name == name]
     if not numbers:
         raise ValueError(f"the .frd has no {name} dataset")
-    return numbers[-1]
+    return numbers
 
 
 def _values(line: str) -> tuple[float, ...]:

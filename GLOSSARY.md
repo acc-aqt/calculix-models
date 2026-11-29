@@ -268,7 +268,7 @@ The pure-numpy linear model of the string bed that the measured stiffness and fr
 _Avoid_: Analytical solution, membrane model, reference solution
 
 **Critical time increment**:
-Δt_crit, the smallest √(m/k) over the spring segments, with k = EA/L_e and m the smaller free nodal mass at the segment's ends. The explicit run uses Δt = 0.5 × Δt_crit, set with `DIRECT` because ccx's automatic increment counts only solid elements.
+Δt_crit, the smallest 2·√(m_n / R_n) over the free nodes, with m_n the nodal mass and R_n the row sum of the node's stiffness: every attached segment adds (EA + T₀)/L_e, and once more for its coupling to a free neighbour. It is a Gershgorin bound, so it never exceeds the exact stability limit 2/ω_max. The explicit run uses Δt = 0.5 × Δt_crit, set with `DIRECT` because ccx's automatic increment counts only solid elements.
 _Avoid_: Stable time step, Courant limit, CFL step
 
 **Energy drift**:
@@ -276,5 +276,9 @@ How far the total energy (kinetic plus spring) of an unloaded explicit run moves
 _Avoid_: Energy error, energy loss
 
 **Rest run**:
-The explicit run with no load, over a few single-string periods of the longest main string. The tension guard checks that every clamped-end tension stays within 0.5 % of T₀ throughout.
+The explicit run with no load, over a few periods of the tension-net reference's fundamental. The tension guard checks that every clamped-end tension stays within 0.5 % of T₀ throughout.
 _Avoid_: Idle run, zero-load run, equilibrium check
+
+**Free-vibration run**:
+The explicit run that starts the undeformed bed with a z-velocity shaped like the reference fundamental mode and lets it swing for at least 10 periods. Its fundamental frequency comes from the zero crossings of the centre-node displacement; the energy-drift guard checks that the total energy stays within 1 % of its initial value.
+_Avoid_: Pluck test, modal run, eigenvalue run
