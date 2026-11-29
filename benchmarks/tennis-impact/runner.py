@@ -103,6 +103,12 @@ def run_rest(
     return rest_run_result(level, params, deck, dat)
 
 
+def result_files(level: MeshLevel, work_dir: Path) -> tuple[Path, Path]:
+    """The .frd and .dat the rest run of a mesh level leaves in work_dir."""
+    job = work_dir / level.name / JOB_NAME / JOB_NAME
+    return job.with_suffix(".frd"), job.with_suffix(".dat")
+
+
 def rest_run_result(
     level: MeshLevel, params: BenchmarkParameters, deck: Deck, dat: Path
 ) -> RestRunResult:
