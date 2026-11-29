@@ -27,6 +27,7 @@ def test_coarse_run_writes_a_report_with_version_parameters_coarse_row_and_no_ve
     assert code == 0
     text = report.read_text()
     assert "Version 2.24" in text
+    assert "[FIGURES.md](FIGURES.md)" in text
     assert "| Pre-tension | T₀ = 250 N in every string |" in text
     assert "| Strings | 16 main × 19 cross, d = 1.3 mm |" in text
     # Prototype: 330 nodes, 555 SPRINGA + 330 MASS elements, Δt_crit = 2.763 µs.
