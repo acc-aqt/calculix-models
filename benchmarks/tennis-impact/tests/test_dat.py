@@ -92,3 +92,17 @@ def test_displacement_and_velocity_histories_of_one_set_are_read_side_by_side(tm
     assert u[0][1][2] == (-1.42429e-8, -4.150862e-9, 9.966932e-4)
     assert v[0][1][2] == (-3.101234e-4, 1e-5, 19.52219)
     assert v[1][1] == {1: (0.0, 0.0, 0.0), 2: (-1e-4, 2e-5, 17.0)}
+
+
+def test_values_with_a_three_digit_exponent_are_read_although_ccx_drops_the_e(tmp_path):
+    path = tmp_path / "job.dat"
+    path.write_text(
+        " displacements (vx,vy,vz) for set NALL and time  0.1000000E-04\n\n"
+        "         6 -1.214305-112 -2.728469E-08  4.070842E-03\n"
+        "         7  3.500000+101  0.000000E+00  0.000000E+00\n"
+    )
+
+    ((_, values),) = read_printed_histories(path)["displacements", "NALL"]
+
+    assert values[6] == pytest.approx((-1.214305e-112, -2.728469e-08, 4.070842e-03))
+    assert values[7] == pytest.approx((3.5e101, 0.0, 0.0))
