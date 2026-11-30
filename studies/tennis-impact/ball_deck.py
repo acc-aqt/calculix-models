@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from ball import (
     BALL_SURFACE,
+    BALL_SURFACE_NODES,
     Ball,
     Rubber,
     ball_cards,
@@ -39,7 +40,9 @@ CONTACT_TENSION = 1e-3
 about 0.25 % of the ball's peak contact pressure at 80 N, as ccx's manual advises."""
 OUTPUT_FRAMES = 200
 """About how many times the squeeze run prints its results, the force-deformation curve's
-points. ccx 2.24 keeps one output frequency for every *NODE PRINT and *NODE FILE card."""
+points. ccx 2.24 keeps one output frequency for every *NODE PRINT and *NODE FILE card, so the
+.frd holds only the ball's surface nodes: every node of the fine ball at every frame would be
+about 150 MB."""
 
 _NUMBER = ".12e"
 """ccx reads at most 20 characters per number and silently cuts a longer one."""
@@ -128,7 +131,7 @@ def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> Squee
         f"{time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
         f"*BOUNDARY, AMPLITUDE={RAMP}",
         f"{PUSHING_PLATE}, 3, 3, {-travel:{_NUMBER}}",
-        f"*NODE FILE, FREQUENCY={frequency}",
+        f"*NODE FILE, NSET={BALL_SURFACE_NODES}, FREQUENCY={frequency}",
         "U",
         f"*NODE PRINT, NSET={FIXED_PLATE}, FREQUENCY={frequency}",
         "RF",

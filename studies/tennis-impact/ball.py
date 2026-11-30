@@ -313,6 +313,11 @@ def _characteristic_length(points: np.ndarray) -> float:
 def hertz_modulus(radius: float, poisson_ratio: float, force: float, deformation: float) -> float:
     """Young's modulus in MPa at which two rigid plates squeezing a solid elastic sphere by
     `deformation` in total need `force`, by Hertz: each contact closes by d/2, so
-    F = 4/3 · E/(1 − ν²) · √R · (d/2)^1.5."""
+    F = 4/3 · E/(1 − ν²) · √R · (d/2)^1.5.
+
+    At 6.5 mm the contact radius is about 0.3 R, past Hertz's small-contact assumption, and the
+    meshed Neo-Hooke ball comes out stiffer: the squeeze run gives 6.66, 5.85 and about 5.7 mm
+    at 80 N on coarse, medium and fine. That is still inside the ITF band, so the modulus is
+    left uncorrected; scaling E by about 0.8 would centre the fine level on 6.5 mm."""
     contact_modulus = 3 * force / (4 * math.sqrt(radius) * (deformation / 2) ** 1.5)
     return contact_modulus * (1 - poisson_ratio**2)

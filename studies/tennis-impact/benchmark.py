@@ -1,4 +1,7 @@
-"""Run the string-bed study at the selected mesh levels and write the markdown report.
+"""Run a stage of the tennis-impact study at the selected mesh levels and write its report.
+
+Stage 1, the default, is the string bed and writes REPORT.md; stage 2 is the ball's squeeze run
+and writes REPORT-stage2.md.
 
 Exit codes: 0 PASS (or no verdict because not all of the coarse, medium and fine levels were
 run), 1 FAIL, 2 ccx missing or failed, or a sanity guard tripped (no report is written).
@@ -7,14 +10,19 @@ run), 1 FAIL, 2 ccx missing or failed, or a sanity guard tripped (no report is w
 import argparse
 import shutil
 import sys
+import time
 from pathlib import Path
 
-from benchmark_parameters import MESH_LEVELS, STRING_BED
+from ball_report import ball_verdict, render_ball_report
+from ball_runner import run_squeeze
+from benchmark_parameters import BALL, BALL_MESH_LEVELS, MESH_LEVELS, STRING_BED
 from report import Verdict, render_report, verdict, verdict_text
 from runner import CcxError, ccx_version, find_ccx, fine_reference_frequency, run_level
 
 HERE = Path(__file__).resolve().parent
 LEVELS_BY_NAME = {level.name: level for level in MESH_LEVELS}
+BALL_LEVELS_BY_NAME = {level.name: level for level in BALL_MESH_LEVELS}
+REPORTS = {1: HERE / "REPORT.md", 2: HERE / "REPORT-stage2.md"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -25,6 +33,8 @@ def main(argv: list[str] | None = None) -> int:
             f"ccx not found ({ccx or 'set CCX or use --ccx'}); no report written", file=sys.stderr
         )
         return 2
+    if args.stage == 2:
+        return _stage_2(args, ccx)
 
     try:
         version = ccx_version(ccx)
@@ -46,6 +56,27 @@ def main(argv: list[str] | None = None) -> int:
     return 1 if evaluated is Verdict.FAIL else 0
 
 
+def _stage_2(args: argparse.Namespace, ccx: Path) -> int:
+    try:
+        version = ccx_version(ccx)
+        results = []
+        for name in args.levels:
+            print(f"Running mesh level {name}, squeeze run ...", flush=True)
+            started = time.perf_counter()
+            result = run_squeeze(BALL_LEVELS_BY_NAME[name], BALL, args.work_dir, ccx)
+            wall_time = time.perf_counter() - started
+            print(f"  {result.increments} increments in {wall_time:.1f} s", flush=True)
+            results.append(result)
+    except CcxError as error:
+        print(f"{error}\nStopped; no report written.", file=sys.stderr)
+        return 2
+
+    args.report.write_text(render_ball_report(results, BALL, version))
+    evaluated = ball_verdict(results, BALL)
+    print(f"Report written to {args.report}\nVerdict: {verdict_text(evaluated)}")
+    return 1 if evaluated is Verdict.FAIL else 0
+
+
 def _given_ccx(given: str) -> Path:
     """The --ccx value as a path, or looked up on PATH when it isn't an existing file."""
     path = Path(given)
@@ -58,19 +89,30 @@ def _given_ccx(given: str) -> Path:
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
+        "--stage",
+        type=int,
+        choices=sorted(REPORTS),
+        default=1,
+        help="1: the string bed (default); 2: the ball's squeeze run",
+    )
+    parser.add_argument(
         "--levels",
         nargs="+",
         choices=list(LEVELS_BY_NAME),
         default=list(LEVELS_BY_NAME),
         help="mesh levels to run (default: all)",
     )
-    parser.add_argument("--report", type=Path, default=HERE / "REPORT.md")
+    parser.add_argument(
+        "--report", type=Path, help="default: REPORT.md for stage 1, REPORT-stage2.md for stage 2"
+    )
     parser.add_argument("--work-dir", type=Path, default=HERE / "work")
     parser.add_argument(
         "--ccx",
         help="ccx executable, a path or a name on PATH (default: $CCX, PATH, then the env's ccx)",
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    args.report = args.report or REPORTS[args.stage]
+    return args
 
 
 if __name__ == "__main__":
