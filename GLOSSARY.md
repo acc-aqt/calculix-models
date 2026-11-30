@@ -1,6 +1,6 @@
 # CalculiX Benchmarks
 
-Reproducible checks of CalculiX, set up and inspected through the `calculix-mcp-rs` MCP server, against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. Terms shared by the benchmarks come first, then the terms of each benchmark.
+Reproducible checks of CalculiX, set up and inspected through the `calculix-mcp-rs` MCP server, against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The tennis-impact benchmark is the first explicit-dynamics one: stage 1 checks a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference. Terms shared by the benchmarks come first, then the terms of each benchmark.
 
 ## Shared
 
@@ -234,3 +234,67 @@ PASS when the fine C3D20R level's σ_yy(D) is within ±3 % of the published refe
 **Sanity guard**:
 A check on the solved model that stops a run with exit code 2 and no report when the deck is quietly wrong. The LE10 guards check the mesh volume against the exact quarter-annulus volume and the total reaction on line EE′ against the applied load. The zero-twist guard of the torsion benchmark is one too.
 _Avoid_: Sanity check, assertion, validation
+
+## Tennis impact
+
+Mesh level, verdict and sanity guard carry over from above. Stage 1 is the string bed alone; the ball and the frame come in later stages. Units are N, mm, s, tonne (t) and MPa.
+
+**String bed**:
+The 16 main strings and 19 cross strings inside the elliptical head (semi-axes 165 mm along x and 124 mm along y), in the z = 0 plane, clamped where each string meets the head ellipse. Each string is a chain of SPRINGA elements with the pre-tension built into the spring curve, and MASS elements carry the string's mass. See ADR 0005.
+_Avoid_: Racket, net, string grid, stringbed
+
+**Main string**:
+A string parallel to the head's long axis (x). The main strings are evenly spaced across the head in y.
+_Avoid_: Long string, vertical string, main
+
+**Cross string**:
+A string parallel to the head's short axis (y). The cross strings are evenly spaced across the head in x.
+_Avoid_: Short string, horizontal string, cross
+
+**Crossing**:
+A point where a main string and a cross string meet. Both strings share one node there; stage 1 has no sliding or friction between them.
+_Avoid_: Intersection, junction, knot
+
+**Bay**:
+The part of a string between two neighbouring crossings, or between a crossing and the head ellipse. A tennis-impact mesh level splits each bay into the same number of spring segments: 1 on coarse, 2 on medium and 4 on fine.
+_Avoid_: Span, segment (a segment is one spring element)
+
+**Pre-tension**:
+T₀ = 250 N, the tension in every string at rest. It is built into each spring's force–elongation curve, which passes through (T₀, 0) with slope EA/L_e, so it exists from time zero without a separate static step.
+_Avoid_: Prestress, string tension, initial tension
+
+**Tension-net reference**:
+The pure-numpy linear model of the string bed that the measured stiffness and frequency are checked against: shared crossing nodes, clamped ends, out-of-plane stiffness T₀/L_e per segment and the same lumped masses as the deck.
+_Avoid_: Analytical solution, membrane model, reference solution
+
+**Critical time increment**:
+Δt_crit, the smallest 2·√(m_n / R_n) over the free nodes, with m_n the nodal mass and R_n the row sum of the node's stiffness: every attached segment adds (EA + T₀)/L_e, and once more for its coupling to a free neighbour. It is a Gershgorin bound, so it never exceeds the exact stability limit 2/ω_max. The explicit run uses Δt = 0.5 × Δt_crit, set with `DIRECT` because ccx's automatic increment counts only solid elements.
+_Avoid_: Stable time step, Courant limit, CFL step
+
+**Energy drift**:
+How far the total energy (kinetic plus spring) of an unloaded explicit run moves from its initial value, as a fraction of it. Energies are computed in Python from the nodal output, because ccx has no energy print card.
+_Avoid_: Energy error, energy loss
+
+**Rest run**:
+The explicit run with no load, over a few periods of the tension-net reference's fundamental. The tension guard checks that every clamped-end tension stays within 0.5 % of T₀ throughout.
+_Avoid_: Idle run, zero-load run, equilibrium check
+
+**Quasi-static run**:
+The explicit run that ramps a small +z load F at the centre node up linearly over at least 10 periods of the tension-net reference's fundamental, through an `*AMPLITUDE`, and then holds it for at least 5 periods: the hold window. The slow ramp barely excites the bed, so the explicit solver gives a static answer.
+_Avoid_: Static run, load run, ramp test
+
+**Centre stiffness**:
+F ÷ the mean centre-node deflection over the hold window of the quasi-static run; the mean averages out the remaining undamped oscillation. Its reference is F / w_centre from the tension-net reference's linear solve K·w = F·e_centre.
+_Avoid_: Bed stiffness, string-bed stiffness, spring rate
+
+**Free-vibration run**:
+The explicit run that starts the undeformed bed with a z-velocity shaped like the reference fundamental mode and lets it swing for at least 10 periods. Its fundamental frequency comes from the zero crossings of the centre-node displacement; the energy-drift guard checks that the total energy stays within 1 % of its initial value.
+_Avoid_: Pluck test, modal run, eigenvalue run
+
+**Fine reference frequency**:
+The tension-net reference's fundamental at 8 segments per bay, twice the fine level's, shown beside every level's measured frequency for information: the gap to it is mostly that level's discretisation error, while the gap to its same-discretisation reference is the solver's. It is never solved with ccx.
+_Avoid_: Converged frequency, exact frequency
+
+**Tennis-impact verdict**:
+PASS when, on every one of the coarse, medium and fine levels, the centre stiffness is within ±2 % and the fundamental frequency within ±1 % of the tension-net reference at the same discretisation; otherwise FAIL. There is no verdict unless all three levels were run. The published frequency range of real string beds, roughly 500–600 Hz, is shown for information only.
+_Avoid_: Stage-1 result, pass criteria
