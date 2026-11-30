@@ -37,7 +37,7 @@ My own models, built around an engineering question, verified or validated where
 | Study | Physics | Stage and verdict | Details |
 |---|---|---|---|
 | Tennis impact | Explicit dynamics of a pre-tensioned racket string bed, later hit by a ball | Stage 1 of 4, the string bed: verified against a tension-net reference, PASS | [README](studies/tennis-impact/README.md), [report](studies/tennis-impact/REPORT.md) |
-| Lens cap squeeze | Nonlinear squeeze of an elastomer cap meshed from its STEP file through the MCP | Finger force at 10 mm squeeze +1.0 % from the hand-scripted quarter-hex model, within the 5 % threshold, but partly through cancelling mesh errors (straight-sided C3D10 about 4 % softer, one element through the wall stiffer); along the curve −4.0 to +6.7 % | [README](studies/lens-cap-squeeze/README.md) |
+| Lens cap squeeze | Nonlinear squeeze of an elastomer cap meshed from its STEP file through the MCP | Finger force at 10 mm squeeze +1.0 % from the hand-scripted quarter-hex model (whole cap, size 2), within the 5 % threshold; a quarter cut with `cad_mesh` gives +2.4 % at size 2 and +0.6 % at size 1, so size 2 is about 2 % stiff and the route converges onto the hand-scripted result | [README](studies/lens-cap-squeeze/README.md) |
 
 ## What I learned
 
@@ -66,9 +66,10 @@ My own models, built around an engineering question, verified or validated where
 - **Lens cap squeeze.** A STEP part can go from file to solved squeeze without a meshing script:
   the face table names the outer wall and the floor, and the rest follows by name. Thin curved
   walls need straight-sided C3D10 (curved mid-side nodes gave negative Jacobians), and a whole
-  part without symmetry planes needs soft springs on all six rigid-body motions. One tetrahedron
-  through the wall is stiff and straight sides are soft, so the +1.0 % end-force agreement is
-  partly a balance of errors.
+  part without symmetry planes needs soft springs on all six rigid-body motions. `cad_mesh`'s cut
+  planes make the quarter, a quarter of the cost, which makes size 1 affordable: one tetrahedron
+  through the wall is about 2 % stiff, and at size 1 the force is +0.6 % from the hand-scripted
+  model.
 
 ## Workflow
 
@@ -82,7 +83,8 @@ Every model but the lens cap squeeze follows the same path:
 
 The lens cap squeeze takes the other route: `cad_mesh` meshes the STEP file, the faces are
 picked by name from its face table, the deck is put together with `inp_edit`, and `ccx_solve`
-and the `frd_*` tools solve and query it; its README lists every tool call. It has one mesh, not three levels.
+and the `frd_*` tools solve and query it; its README lists every tool call. Instead of three mesh
+levels it has the whole cap at size 2 and a quarter at sizes 2 and 1 for the mesh check.
 
 The other models run on three mesh levels, coarse, medium and fine, as a convergence study. A
 benchmark's verdict is decided on the fine level; each report states its own rule. The terms are
