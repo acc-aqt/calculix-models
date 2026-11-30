@@ -1,8 +1,8 @@
 {
-  "call": {"tool": "cad_mesh", "step_path": "slip-on-cap-73_0.step", "output_path": "cap.inp", "size": 2},
+  "call": {"tool": "cad_mesh", "step_path": "slip-on-cap-73_0.step", "output_path": "cap.inp", "size": 2, "straight_sided": true, "overwrite": true},
   "mesh": {"nodes": 34065, "elements": 16989, "element_types": {"C3D10": 16989},
-           "bounding_box": {"min": [-38.5, -38.49999987737997, 0], "max": [38.5, 38.5, 20]}},
-  "gmsh_warnings": ["Warning : Volume mesh: worst distortion = -0.872443 (avg = 0.947708, 86 elements with jac. < 0)"],
+           "bounding_box": {"min": [-38.49997483604609, -38.49885457916549, 0], "max": [38.5, 38.49895752913342, 20]}},
+  "gmsh_warnings": [],
   "faces": [
     {"name": "F1", "surface_type": "plane", "area": 4417.864669, "centroid": [0, 0, 0], "normal": [0, 0, -1], "nodes": 5327},
     {"name": "F2", "surface_type": "torus", "area": 376.39335, "centroid": [0, 0, 0.365661], "nodes": 905},
