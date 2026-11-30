@@ -140,7 +140,15 @@ class BallParameters:
     deformation_band: tuple[float, float]
     """The ITF forward-deformation band in mm; the stage-2 verdict."""
     drop_speed: float
-    """The ITF drop's impact speed in mm/s, from 254 cm."""
+    """The ITF drop's impact speed in mm/s. It is not derived from drop_height: √(2·g·h) with
+    g = 9.81 m/s² gives 7.06 m/s, and the drop run is set up and checked at 7.05 m/s."""
+    drop_height: float
+    """The ITF rebound test's drop height in mm onto concrete."""
+    rebound_band: tuple[float, float]
+    """The ITF rebound band in mm from drop_height; for information only."""
+    contact_time_band: tuple[float, float]
+    """A real ball's measured contact time in s on a rigid surface (Cross 1999;
+    arXiv 1708.01282); for information only."""
     safety_factor: float
     """Δt = safety factor × the critical time increment."""
     penalty_factor: float
@@ -165,6 +173,9 @@ BALL = BallParameters(
     target_deformation=6.5,
     deformation_band=(5.6, 7.4),
     drop_speed=7050.0,
+    drop_height=2540.0,
+    rebound_band=(1350.0, 1470.0),
+    contact_time_band=(4.0e-3, 4.5e-3),
     safety_factor=0.5,
     penalty_factor=10.0,
     squeeze_periods=10.0,

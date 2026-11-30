@@ -16,13 +16,6 @@ from benchmark_parameters import BALL_MESH_LEVELS, BallParameters
 from report import Verdict, verdict_text
 from runner import ENERGY_DRIFT_TOLERANCE
 
-ITF_DROP_HEIGHT = 254
-"""The ITF rebound test's drop height in cm onto concrete."""
-ITF_REBOUND = (135, 147)
-"""The ITF rebound band in cm from ITF_DROP_HEIGHT."""
-CROSS_CONTACT_TIME = (4.0, 4.5)
-"""A real ball's measured contact time in ms on a rigid surface (Cross 1999; arXiv 1708.01282)."""
-
 
 def ball_verdict(results: Sequence[BallLevelResult], params: BallParameters) -> Verdict | None:
     """PASS when every level's deformation at the target force is inside the ITF band; None
@@ -51,7 +44,7 @@ def render_ball_report(
         *_parameters_section(params),
         *_time_increment_section(squeezes),
         *_squeeze_section(squeezes, params),
-        *_drop_section(results),
+        *_drop_section(results, params),
         *_cost_section(results),
         *_verdict_section(verdict_line, params),
     ]
@@ -92,9 +85,10 @@ def _parameters_section(params: BallParameters) -> list[str]:
         f"{deck.squeeze_period * 1e3:.2f} ms, the ball's mass on its Hertz squeeze stiffness "
         f"at {params.target_force:g} N |",
         f"| Drop run | the ball starts {DROP_GAP:g} mm above the fixed plate at "
-        f"{params.drop_speed / 1e3:g} m/s, the speed of the ITF drop from {ITF_DROP_HEIGHT} cm, "
-        f"with no gravity, and runs for {drop.step_time * 1e3:.2f} ms: the flight over the gap "
-        f"and twice Hertz's contact time, {drop.hertz_contact_time * 1e3:.2f} ms |",
+        f"{params.drop_speed / 1e3:g} m/s, the speed of the ITF drop from "
+        f"{params.drop_height / 10:g} cm, with no gravity, and runs for "
+        f"{drop.step_time * 1e3:.2f} ms: the flight over the gap and twice Hertz's contact "
+        f"time, {drop.hertz_contact_time * 1e3:.2f} ms |",
         "| Procedure | `*DYNAMIC, EXPLICIT, DIRECT` with NLGEOM; "
         f"Δt = {params.safety_factor:g} × Δt_crit |",
         "",
@@ -146,8 +140,7 @@ def _squeeze_section(results: Sequence[SqueezeResult], params: BallParameters) -
     return [*lines, ""]
 
 
-def _drop_section(results: Sequence[BallLevelResult]) -> list[str]:
-    low, high = ITF_REBOUND
+def _drop_section(results: Sequence[BallLevelResult], params: BallParameters) -> list[str]:
     lines = [
         "## Drop run",
         "",
@@ -175,14 +168,16 @@ def _drop_section(results: Sequence[BallLevelResult]) -> list[str]:
         f"| {d.penetration:.2f} | {d.penetration_tolerance:.2f} |"
         for d in (r.drop for r in results)
     ]
-    low_cor, high_cor = (math.sqrt(h / ITF_DROP_HEIGHT) for h in ITF_REBOUND)
-    cross_low, cross_high = CROSS_CONTACT_TIME
+    low, high = params.rebound_band
+    low_cor, high_cor = (math.sqrt(h / params.drop_height) for h in params.rebound_band)
+    cross_low, cross_high = params.contact_time_band
     return [
         *lines,
         "",
         "For information only, outside the verdict: a real ball rebounds "
-        f"{low}–{high} cm from {ITF_DROP_HEIGHT} cm, a COR of {low_cor:.2f}–{high_cor:.2f} (ITF), "
-        f"and stays on a rigid surface for about {cross_low:g}–{cross_high:g} ms (Cross). "
+        f"{low / 10:g}–{high / 10:g} cm from {params.drop_height / 10:g} cm, a COR of "
+        f"{low_cor:.2f}–{high_cor:.2f} (ITF), and stays on a rigid surface for about "
+        f"{cross_low * 1e3:g}–{cross_high * 1e3:g} ms (Cross). "
         "The model's ball has no losses, so its COR is expected to sit above the ITF band.",
         "",
     ]
