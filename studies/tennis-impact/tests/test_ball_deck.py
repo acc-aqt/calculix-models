@@ -134,6 +134,22 @@ def test_drop_deck_writes_the_surface_displacements_to_the_frd_at_every_printed_
     assert f"*NODE FILE, NSET=BALLSURF, FREQUENCY={f}\nU\n" in coarse_drop.text
 
 
+@pytest.mark.parametrize("run", ["coarse_deck", "coarse_drop"])
+def test_both_decks_write_the_stresses_at_the_ball_surface_with_the_displacements(run, request):
+    deck = request.getfixturevalue(run)
+    f = round(deck.output_interval / deck.time_increment)
+
+    # The figures colour the squashed ball by its von Mises stress. Only the surface shows, so
+    # only the surface nodes are written, about 10 MB more on the fine ball's drop run.
+    assert f"*EL FILE, NSET=BALLSURF, FREQUENCY={f}\nS\n" in deck.text
+
+
+def test_plate_elements_are_numbered_after_the_ball(coarse_deck, coarse_drop):
+    # Prototype: 256 ball elements, then 16 per plate.
+    assert coarse_deck.plate_elements == tuple(range(257, 289))
+    assert coarse_drop.plate_elements == tuple(range(257, 273))
+
+
 def test_drop_deck_shares_the_squeeze_deck_s_ball_and_time_increment(coarse_deck, coarse_drop):
     assert coarse_drop.penalty == coarse_deck.penalty
     assert coarse_drop.time_increment == coarse_deck.time_increment

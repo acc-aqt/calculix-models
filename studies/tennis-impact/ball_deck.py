@@ -47,8 +47,8 @@ about 0.25 % of the ball's peak contact pressure at 80 N, as ccx's manual advise
 OUTPUT_FRAMES = 200
 """About how many times the squeeze run prints its results, the force-deformation curve's
 points. ccx 2.24 keeps one output frequency for every *NODE PRINT and *NODE FILE card, so the
-.frd holds only the ball's surface nodes and the plates: every node of the fine ball at every
-frame would be about 150 MB."""
+.frd holds only the ball's surface nodes and the plates, and the stresses only at the
+surface nodes: every node of the fine ball at every frame would be about 150 MB."""
 WRITTEN_NODES = "FRDNODES"
 """The nodes the squeeze run writes to the .frd: the ball's surface and both plates, so the
 figures show the pushing plate where it has moved to."""
@@ -57,7 +57,8 @@ DROP_GAP = 1.0
 DROP_OUTPUT_FRAMES = 100
 """About how many times the drop run prints its results. The kinetic energy needs the velocity
 of every ball node at every frame, about 50 MB of .dat on the fine ball. The .frd holds only the
-ball's surface nodes, for the figures, as in the squeeze run."""
+displacements and stresses of the ball's surface nodes, for the figures, as in the squeeze
+run."""
 
 _NUMBER = ".12e"
 """ccx reads at most 20 characters per number and silently cuts a longer one."""
@@ -74,6 +75,8 @@ class BallDeck:
     """K in N/mm³ of the linear pressure-overclosure contact."""
     plate_nodes: dict[str, tuple[int, ...]]
     """The nodes of each plate, by its node set name."""
+    plate_elements: tuple[int, ...]
+    """The elements of every plate, numbered after the ball's."""
     element_time_increment: float
     """The ball's elements' limit in s."""
     contact_time_increment: float
@@ -151,6 +154,8 @@ def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> Squee
         f"{PUSHING_PLATE}, 3, 3, {-travel:{_NUMBER}}",
         f"*NODE FILE, NSET={WRITTEN_NODES}, FREQUENCY={frequency}",
         "U",
+        f"*EL FILE, NSET={BALL_SURFACE_NODES}, FREQUENCY={frequency}",
+        "S",
         f"*NODE PRINT, NSET={FIXED_PLATE}, FREQUENCY={frequency}",
         "RF",
         f"*NODE PRINT, NSET={PUSHING_PLATE}, FREQUENCY={frequency}",
@@ -161,6 +166,7 @@ def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> Squee
     return SqueezeDeck(
         text="\n".join(lines) + "\n",
         plate_nodes=plates.node_sets,
+        plate_elements=plates.elements,
         step_time=step_time,
         output_interval=frequency * model.time_increment,
         squeeze_period=period,
@@ -207,11 +213,14 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
         "V",
         f"*NODE FILE, NSET={BALL_SURFACE_NODES}, FREQUENCY={frequency}",
         "U",
+        f"*EL FILE, NSET={BALL_SURFACE_NODES}, FREQUENCY={frequency}",
+        "S",
         "*END STEP",
     ]
     return DropDeck(
         text="\n".join(lines) + "\n",
         plate_nodes=plates.node_sets,
+        plate_elements=plates.elements,
         step_time=step_time,
         output_interval=frequency * model.time_increment,
         gap=DROP_GAP,
@@ -288,10 +297,15 @@ class _Plates:
     def __init__(self, radius: float, ball: Ball, slabs: list[tuple[str, float, str]]):
         self.radius = radius
         self.next_node, self.next_element = max(ball.nodes) + 1, max(ball.elements) + 1
+        self.first_element = self.next_element
         self.lines: list[str] = []
         self.node_sets: dict[str, tuple[int, ...]] = {}
         for name, bottom, ball_side_face in slabs:
             self._slab(name, bottom, ball_side_face)
+
+    @property
+    def elements(self) -> tuple[int, ...]:
+        return tuple(range(self.first_element, self.next_element))
 
     def cards(self) -> list[str]:
         return [
