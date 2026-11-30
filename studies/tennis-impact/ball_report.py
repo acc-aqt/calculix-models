@@ -60,7 +60,7 @@ def render_ball_report(
 def _parameters_section(params: BallParameters) -> list[str]:
     deck = generate_squeeze_deck(params, BALL_MESH_LEVELS[0])
     drop = generate_drop_deck(params, BALL_MESH_LEVELS[0])
-    rubber = deck.material
+    rubber = deck.model.material
     low, high = params.deformation_band
     return [
         "## Stage-2 parameters",

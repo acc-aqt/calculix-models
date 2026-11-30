@@ -148,10 +148,10 @@ def squeeze_result(
         mesh_level=level,
         node_count=deck.node_count,
         element_count=deck.element_count,
-        time_increment=deck.time_increment,
-        critical_time_increment=deck.critical_time_increment,
-        element_time_increment=deck.element_time_increment,
-        contact_time_increment=deck.contact_time_increment,
+        time_increment=deck.model.time_increment,
+        critical_time_increment=deck.model.critical_time_increment,
+        element_time_increment=deck.model.element_time_increment,
+        contact_time_increment=deck.model.contact_time_increment,
         safety_factor=params.safety_factor,
         increments=increments_run(dat),
         forces=forces,
@@ -189,7 +189,7 @@ def drop_result(
     drift = drop_energy_drift(deck, params, velocities, internal, gaps)
     _check_drop_energy_drift(drift, deck)
     penetration = deepest_penetration(gaps)
-    tolerance = PENETRATION_TOLERANCE * surface_element_size(deck.ball)
+    tolerance = PENETRATION_TOLERANCE * surface_element_size(deck.model.ball)
     _check_penetration(penetration, tolerance, deck)
 
     times = [time for time, _ in forces]
@@ -199,7 +199,7 @@ def drop_result(
         increments=increments_run(dat),
         wall_time=wall_time,
         drop_speed=params.drop_speed,
-        rebound_speed=rebound_speed(deck.ball.nodal_masses(), velocities),
+        rebound_speed=rebound_speed(deck.model.ball.nodal_masses(), velocities),
         contact_time=contact_time(times, contact_forces, force_dat),
         hertz_contact_time=deck.hertz_contact_time,
         peak_force=max(contact_forces),
@@ -224,14 +224,14 @@ def drop_energy_drift(
     2 % of the energy of the ringing ball, and its contact energy stays zero in an explicit
     step, so neither is used. inf when ccx printed a non-finite value.
     """
-    masses = deck.ball.nodal_masses()
-    areas = deck.ball.surface_areas()
+    masses = deck.model.ball.nodal_masses()
+    areas = deck.model.ball.surface_areas()
     initial = 0.5 * params.mass * params.drop_speed**2
     largest = 0.0
     for (_, v), (_, energy), (_, contact) in zip(velocities, internal, gaps, strict=True):
         kinetic = sum(0.5 * masses[n] * (vx**2 + vy**2 + vz**2) for n, (vx, vy, vz) in v.items())
         springs = sum(
-            0.5 * deck.penalty * areas[n] * depth**2 for n, depth in _depths(contact).items()
+            0.5 * deck.model.penalty * areas[n] * depth**2 for n, depth in _depths(contact).items()
         )
         drift = abs(kinetic + energy[TOTAL][0] + springs - initial) / initial
         if not math.isfinite(drift):
@@ -279,7 +279,7 @@ def _check_drop_energy_drift(drift: float, deck: DropDeck) -> None:
         raise GuardError(
             f"energy-drift guard: the ball's total energy in the drop run drifted by {drift:.2%} "
             f"from its initial kinetic energy (tolerance {ENERGY_DRIFT_TOLERANCE:.0%}), so the "
-            f"run is unstable; is Δt = {deck.time_increment:.3e} s above the stability limit?"
+            f"run is unstable; is Δt = {deck.model.time_increment:.3e} s above the stability limit?"
         )
 
 
@@ -288,7 +288,7 @@ def _check_penetration(penetration: float, tolerance: float, deck: DropDeck) -> 
         raise GuardError(
             f"penetration guard: a ball node went {penetration:.2f} mm into the plate in the drop "
             f"run, more than {PENETRATION_TOLERANCE:.0%} of the ball's surface element size "
-            f"({tolerance:.2f} mm); is the penalty K = {deck.penalty:.3g} N/mm³ too soft?"
+            f"({tolerance:.2f} mm); is the penalty K = {deck.model.penalty:.3g} N/mm³ too soft?"
         )
 
 

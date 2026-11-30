@@ -54,13 +54,13 @@ class _Frame:
         return self.vertical(deck, POLE) - self.vertical(deck, TOP_POLE)
 
     def vertical(self, deck: SqueezeDeck | DropDeck, node_set: str) -> float:
-        nodes = deck.ball.node_sets.get(node_set) or deck.plate_nodes[node_set]
+        nodes = deck.model.ball.node_sets.get(node_set) or deck.plate_nodes[node_set]
         return self.displacement.values[nodes[0]][2]
 
     def peak_stress(self, deck: SqueezeDeck | DropDeck) -> tuple[float, int]:
         """The largest von Mises stress in MPa at the ball's surface and its node."""
         return max(
-            (_von_mises(s), n) for n, s in self.stress.values.items() if n in deck.ball.nodes
+            (_von_mises(s), n) for n, s in self.stress.values.items() if n in deck.model.ball.nodes
         )
 
 
@@ -90,7 +90,7 @@ def figures(levels: list[BallMeshLevel], params: BallParameters, work_dir: Path)
             Panel(
                 level.label,
                 f"fig{FIRST_FIGURE}-ball-{level.name}.png",
-                model_script(inp.name, squeeze_deck.ball),
+                model_script(inp.name, squeeze_deck.model.ball),
                 inp,
                 model_caption(level, squeeze_deck, params),
             )
@@ -198,14 +198,14 @@ def _stress_sentence(deck: SqueezeDeck | DropDeck, frame: _Frame, top: float, ga
     """How the figure is coloured and where the surface's von Mises stress peaks, measured
     against the lower contact patch: the ball's nodes below the fixed plate's surface, `gap`
     mm under the pole's starting point."""
-    (pole,) = deck.ball.node_sets[POLE]
-    plate_surface = deck.ball.nodes[pole][2] - gap
+    (pole,) = deck.model.ball.node_sets[POLE]
+    plate_surface = deck.model.ball.nodes[pole][2] - gap
     peak, node = frame.peak_stress(deck)
-    x, y, z = deck.ball.nodes[node]
+    x, y, z = deck.model.ball.nodes[node]
     patch = max(
-        math.hypot(*deck.ball.nodes[n][:2])
+        math.hypot(*deck.model.ball.nodes[n][:2])
         for n, u in frame.displacement.values.items()
-        if n in deck.ball.nodes and deck.ball.nodes[n][2] + u[2] < plate_surface
+        if n in deck.model.ball.nodes and deck.model.ball.nodes[n][2] + u[2] < plate_surface
     )
     off_axis = math.hypot(x, y)
     where = (

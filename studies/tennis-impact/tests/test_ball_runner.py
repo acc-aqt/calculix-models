@@ -49,7 +49,7 @@ def test_coarse_contact_time_is_counted_in_increments_not_printed_times(coarse_d
     # Prototype: 208 increments, 3.49 ms. The drop run prints every 4th increment on coarse, and
     # its printed times put the ball on the plate for 204 increments only.
     deck = generate_drop_deck(BALL, BALL_COARSE)
-    increments = coarse_drop.contact_time / deck.time_increment
+    increments = coarse_drop.contact_time / deck.model.time_increment
 
     assert increments == pytest.approx(round(increments), abs=1e-3)
     assert round(increments) == pytest.approx(208, abs=2)

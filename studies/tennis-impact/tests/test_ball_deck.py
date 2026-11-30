@@ -60,9 +60,9 @@ def test_contact_limit_takes_the_surface_nodes_masses_lumped_by_diagonal_scaling
     # Prototype: diagonal scaling (HRZ) leaves the coarse ball's surface nodes lighter than an
     # even eighth of each element would, 34.53 µs against 37.84 µs, while every level's nodal
     # masses still add up to the ball's 57.7 g.
-    assert coarse_deck.contact_time_increment == pytest.approx(34.53e-6, rel=1e-3)
+    assert coarse_deck.model.contact_time_increment == pytest.approx(34.53e-6, rel=1e-3)
     for level in BALL_MESH_LEVELS:
-        masses = generate_squeeze_deck(BALL, level).ball.nodal_masses()
+        masses = generate_squeeze_deck(BALL, level).model.ball.nodal_masses()
         assert sum(masses.values()) == pytest.approx(57.7e-6, rel=1e-9)
 
 
@@ -99,7 +99,7 @@ def test_drop_deck_throws_the_ball_at_7_05_m_s_onto_one_fixed_plate_without_grav
 
 def test_drop_deck_starts_the_ball_1_mm_above_the_plate(coarse_drop):
     nodes = deck_nodes(coarse_drop.text)
-    lowest_ball = min(nodes[n][2] for n in coarse_drop.ball.nodes)
+    lowest_ball = min(nodes[n][2] for n in coarse_drop.model.ball.nodes)
     plate_top = max(nodes[n][2] for n in coarse_drop.plate_nodes["FIXED"])
 
     assert lowest_ball - plate_top == pytest.approx(1.0)
@@ -116,7 +116,7 @@ def test_drop_run_lasts_the_flight_over_the_gap_and_twice_the_hertz_contact_time
 
 def test_drop_deck_prints_what_the_guards_need_about_100_times(coarse_drop):
     text = coarse_drop.text
-    frequency = coarse_drop.output_interval / coarse_drop.time_increment
+    frequency = coarse_drop.output_interval / coarse_drop.model.time_increment
     # The frequency is the increments // 100, so between 100 and 200 frames.
     assert 100 <= coarse_drop.step_time / coarse_drop.output_interval < 200
     f = round(frequency)
@@ -140,7 +140,7 @@ def test_drop_force_job_is_the_drop_deck_printing_only_the_plate_force_at_every_
 
 
 def test_drop_deck_writes_the_surface_displacements_to_the_frd_at_every_printed_time(coarse_drop):
-    f = round(coarse_drop.output_interval / coarse_drop.time_increment)
+    f = round(coarse_drop.output_interval / coarse_drop.model.time_increment)
 
     # Only the ball's surface, about 4 MB on the fine ball: the figures need the squashed sphere,
     # and every node at every frame would be about 37 MB.
@@ -150,7 +150,7 @@ def test_drop_deck_writes_the_surface_displacements_to_the_frd_at_every_printed_
 @pytest.mark.parametrize("run", ["coarse_deck", "coarse_drop"])
 def test_both_decks_write_the_stresses_at_the_ball_surface_with_the_displacements(run, request):
     deck = request.getfixturevalue(run)
-    f = round(deck.output_interval / deck.time_increment)
+    f = round(deck.output_interval / deck.model.time_increment)
 
     # The figures colour the squashed ball by its von Mises stress. Only the surface shows, so
     # only the surface nodes are written, about 10 MB more on the fine ball's drop run.
@@ -164,10 +164,12 @@ def test_plate_elements_are_numbered_after_the_ball(coarse_deck, coarse_drop):
 
 
 def test_drop_deck_shares_the_squeeze_deck_s_ball_and_time_increment(coarse_deck, coarse_drop):
-    assert coarse_drop.penalty == coarse_deck.penalty
-    assert coarse_drop.time_increment == coarse_deck.time_increment
-    assert coarse_drop.critical_time_increment == coarse_deck.critical_time_increment
-    assert coarse_drop.increments == math.ceil(coarse_drop.step_time / coarse_drop.time_increment)
+    assert coarse_drop.model.penalty == coarse_deck.model.penalty
+    assert coarse_drop.model.time_increment == coarse_deck.model.time_increment
+    assert coarse_drop.model.critical_time_increment == coarse_deck.model.critical_time_increment
+    assert coarse_drop.increments == math.ceil(
+        coarse_drop.step_time / coarse_drop.model.time_increment
+    )
 
 
 def test_a_stiffer_penalty_gives_a_smaller_critical_time_increment():
@@ -175,12 +177,14 @@ def test_a_stiffer_penalty_gives_a_smaller_critical_time_increment():
     usual = generate_squeeze_deck(BALL, BALL_COARSE)
     stiff = generate_squeeze_deck(replace(BALL, penalty_factor=1000.0), BALL_COARSE)
 
-    assert stiff.critical_time_increment < usual.critical_time_increment
+    assert stiff.model.critical_time_increment < usual.model.critical_time_increment
     # A soft enough penalty leaves the ball's elements in charge.
-    assert soft.critical_time_increment == pytest.approx(soft.element_time_increment)
-    assert soft.critical_time_increment >= usual.critical_time_increment
+    assert soft.model.critical_time_increment == pytest.approx(soft.model.element_time_increment)
+    assert soft.model.critical_time_increment >= usual.model.critical_time_increment
     # A contact spring's limit goes with 1/√k, so a 100× stiffer penalty gives a 10× smaller one.
-    assert stiff.contact_time_increment == pytest.approx(usual.contact_time_increment / 10)
-    assert stiff.critical_time_increment == stiff.contact_time_increment
+    assert stiff.model.contact_time_increment == pytest.approx(
+        usual.model.contact_time_increment / 10
+    )
+    assert stiff.model.critical_time_increment == stiff.model.contact_time_increment
     for deck in (soft, usual, stiff):
-        assert deck.time_increment == pytest.approx(0.5 * deck.critical_time_increment)
+        assert deck.model.time_increment == pytest.approx(0.5 * deck.model.critical_time_increment)

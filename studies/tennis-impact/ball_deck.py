@@ -68,43 +68,84 @@ _NUMBER = ".12e"
 
 
 @dataclass(frozen=True)
-class BallDeck:
-    """What the squeeze and drop decks share: the ball, its contact and its time increment."""
+class BallModel:
+    """The ball at the origin, its rubber, its penalty contact and the time increment they
+    allow: what the squeeze and drop decks share."""
 
-    text: str
     ball: Ball
     material: Rubber
     penalty: float
     """K in N/mm³ of the linear pressure-overclosure contact."""
-    plate_nodes: dict[str, tuple[int, ...]]
-    """The nodes of each plate, by its node set name."""
-    plate_elements: tuple[int, ...]
-    """The elements of every plate, numbered after the ball's."""
     element_time_increment: float
     """The ball's elements' limit in s."""
     contact_time_increment: float
     """The contact springs' limit in s."""
     time_increment: float
     """Δt in s, the safety factor times the critical time increment."""
-    step_time: float
-    output_interval: float
+
+    @classmethod
+    def of(cls, params: BallParameters, level: BallMeshLevel) -> "BallModel":
+        ball = generate_ball(params, level)
+        material = rubber(params, ball)
+        penalty = penalty_stiffness(params, ball, material)
+        element_limit = element_time_increment(ball, material)
+        contact_limit = contact_time_increment(ball.nodal_masses(), ball.surface_areas(), penalty)
+        return cls(
+            ball=ball,
+            material=material,
+            penalty=penalty,
+            element_time_increment=element_limit,
+            contact_time_increment=contact_limit,
+            time_increment=params.safety_factor * min(element_limit, contact_limit),
+        )
 
     @property
     def critical_time_increment(self) -> float:
         """Δt_crit in s, the smaller of the element and the contact limits."""
         return min(self.element_time_increment, self.contact_time_increment)
 
+    def cards(self, plates: "_Plates") -> list[str]:
+        """The ball, the plates and a node-to-surface penalty contact pair with each plate."""
+        return [
+            *ball_cards(self.ball, self.material, _NUMBER),
+            *plates.cards(),
+            "*SURFACE INTERACTION, NAME=BALLCONTACT",
+            "*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR",
+            f"{self.penalty:{_NUMBER}}, {CONTACT_TENSION:{_NUMBER}}",
+            *(
+                line
+                for plate in plates.node_sets
+                for line in (
+                    "*CONTACT PAIR, INTERACTION=BALLCONTACT, TYPE=NODE TO SURFACE",
+                    f"{BALL_SURFACE}, {plate}FACES",
+                )
+            ),
+        ]
+
+
+@dataclass(frozen=True)
+class BallDeck:
+    text: str
+    model: BallModel
+    plate_nodes: dict[str, tuple[int, ...]]
+    """The nodes of each plate, by its node set name."""
+    plate_elements: tuple[int, ...]
+    """The elements of every plate, numbered after the ball's."""
+    step_time: float
+    output_interval: float
+
     @property
     def increments(self) -> int:
-        return math.ceil(self.step_time / self.time_increment)
+        """The planned increments, the step time over Δt."""
+        return math.ceil(self.step_time / self.model.time_increment)
 
     @property
     def node_count(self) -> int:
-        return len(self.ball.nodes)
+        return len(self.model.ball.nodes)
 
     @property
     def element_count(self) -> int:
-        return len(self.ball.elements)
+        return len(self.model.ball.elements)
 
 
 @dataclass(frozen=True)
@@ -136,7 +177,7 @@ class DropDeck(BallDeck):
 
 
 def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> SqueezeDeck:
-    model = _BallModel.of(params, level)
+    model = BallModel.of(params, level)
     stiffness = 1.5 * params.target_force / params.target_deformation
     period = 2 * math.pi * math.sqrt(params.mass / stiffness)
     step_time = params.squeeze_periods * period
@@ -183,7 +224,7 @@ def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> Squee
         output_interval=frequency * model.time_increment,
         squeeze_period=period,
         plate_travel=travel,
-        **model.deck_fields(),
+        model=model,
     )
 
 
@@ -191,7 +232,7 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
     """The ball, its centre at the origin, starts DROP_GAP above the fixed plate at the drop
     speed and runs for the flight over the gap and twice Hertz's contact time, long enough to
     leave the plate again. There is no gravity."""
-    model = _BallModel.of(params, level)
+    model = BallModel.of(params, level)
     contact_time = hertz_contact_time(
         params.radius,
         params.poisson_ratio,
@@ -240,65 +281,8 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
         output_interval=frequency * model.time_increment,
         gap=DROP_GAP,
         hertz_contact_time=contact_time,
-        **model.deck_fields(),
+        model=model,
     )
-
-
-@dataclass(frozen=True)
-class _BallModel:
-    """The ball at the origin, its rubber, its penalty contact and the time increment they
-    allow."""
-
-    ball: Ball
-    material: Rubber
-    penalty: float
-    element_time_increment: float
-    contact_time_increment: float
-    time_increment: float
-
-    @classmethod
-    def of(cls, params: BallParameters, level: BallMeshLevel) -> "_BallModel":
-        ball = generate_ball(params, level)
-        material = rubber(params, ball)
-        penalty = penalty_stiffness(params, ball, material)
-        element_limit = element_time_increment(ball, material)
-        contact_limit = contact_time_increment(ball.nodal_masses(), ball.surface_areas(), penalty)
-        return cls(
-            ball=ball,
-            material=material,
-            penalty=penalty,
-            element_time_increment=element_limit,
-            contact_time_increment=contact_limit,
-            time_increment=params.safety_factor * min(element_limit, contact_limit),
-        )
-
-    def cards(self, plates: "_Plates") -> list[str]:
-        """The ball, the plates and a node-to-surface penalty contact pair with each plate."""
-        return [
-            *ball_cards(self.ball, self.material, _NUMBER),
-            *plates.cards(),
-            "*SURFACE INTERACTION, NAME=BALLCONTACT",
-            "*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR",
-            f"{self.penalty:{_NUMBER}}, {CONTACT_TENSION:{_NUMBER}}",
-            *(
-                line
-                for plate in plates.node_sets
-                for line in (
-                    "*CONTACT PAIR, INTERACTION=BALLCONTACT, TYPE=NODE TO SURFACE",
-                    f"{BALL_SURFACE}, {plate}FACES",
-                )
-            ),
-        ]
-
-    def deck_fields(self) -> dict:
-        return {
-            "ball": self.ball,
-            "material": self.material,
-            "penalty": self.penalty,
-            "element_time_increment": self.element_time_increment,
-            "contact_time_increment": self.contact_time_increment,
-            "time_increment": self.time_increment,
-        }
 
 
 class _Plates:

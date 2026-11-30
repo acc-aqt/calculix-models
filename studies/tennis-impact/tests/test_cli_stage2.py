@@ -114,13 +114,13 @@ def drop_dat(level, energy_lost=0.0):
     """A .dat as ccx prints it for the drop run: the ball moves as a rigid body with its pole in
     contact, and the energy it lacks sits in its internal energy apart from `energy_lost`."""
     deck = generate_drop_deck(BALL, level)
-    nodes = deck.ball.nodes
-    (pole,) = deck.ball.node_sets[POLE]
-    pole_area = deck.ball.surface_areas()[pole]
+    nodes = deck.model.ball.nodes
+    (pole,) = deck.model.ball.node_sets[POLE]
+    pole_area = deck.model.ball.surface_areas()[pole]
     initial = 0.5 * BALL.mass * BALL.drop_speed**2
     tables = []
     for time, speed, force, depth in DROP_FRAMES:
-        spring = 0.5 * deck.penalty * pole_area * depth**2
+        spring = 0.5 * deck.model.penalty * pole_area * depth**2
         internal = initial - 0.5 * BALL.mass * speed**2 - spring - energy_lost * initial
         tables += [
             f" total force (fx,fy,fz) for set FIXED and time  {time:.7E}",
