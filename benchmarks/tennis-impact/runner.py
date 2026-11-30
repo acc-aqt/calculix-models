@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from benchmark_parameters import BenchmarkParameters, MeshLevel
+from benchmark_parameters import FINE_REFERENCE, BenchmarkParameters, MeshLevel
 from dat import History, read_printed_histories
 from deck import (
     CENTRE_NODE,
@@ -168,6 +168,11 @@ def run_level(
         run_quasi_static(level, params, work_dir, ccx),
         run_free_vibration(level, params, work_dir, ccx),
     )
+
+
+def fine_reference_frequency(params: BenchmarkParameters) -> float:
+    """The tension-net reference's fundamental in Hz at the FINE_REFERENCE discretisation."""
+    return generate_deck(params, FINE_REFERENCE, FREE_VIBRATION).fundamental.frequency
 
 
 def run_rest(

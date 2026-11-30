@@ -5,7 +5,7 @@ from broken_variants import offset_tension_variant, over_critical_variant
 
 from benchmark import main
 from benchmark_parameters import COARSE, STRING_BED
-from deck import generate_deck
+from deck import QUASI_STATIC, generate_deck
 from runner import find_ccx, run_ccx, run_quasi_static, run_rest
 
 CCX = find_ccx()
@@ -31,11 +31,12 @@ def test_coarse_run_writes_a_report_with_version_parameters_coarse_row_and_no_ve
     assert "| Pre-tension | T₀ = 250 N in every string |" in text
     assert "| Strings | 16 main × 19 cross, d = 1.3 mm |" in text
     # Prototype: 330 nodes, 555 SPRINGA + 330 MASS elements, Δt_crit = 3.740 µs, a reference
-    # centre stiffness of 26.54 N/mm and a reference fundamental of 776.13 Hz.
+    # centre stiffness of 26.54 N/mm, a reference fundamental of 776.13 Hz and a fine reference
+    # of 777.08 Hz.
     row = re.search(
-        r"^\| coarse 1/bay \| 330 \| 885 \| 1\.870e-06 \| 3\.740e-06 \| (\S+) "
+        r"^\| coarse \| 1 \| 330 \| 885 \| 1\.870e-06 \| 3\.740e-06 \| (\S+) "
         r"\| (\S+) \| 26\.54 \| (\S+) "
-        r"\| (\S+) \| 776\.13 \| (\S+) \| (\S+) \|$",
+        r"\| (\S+) \| 776\.13 \| (\S+) \| 777\.08 \| (\S+) \|$",
         text,
         re.MULTILINE,
     )
@@ -47,7 +48,8 @@ def test_coarse_run_writes_a_report_with_version_parameters_coarse_row_and_no_ve
     assert measured == pytest.approx(776.13, rel=1e-2)
     assert abs(error) < 1.0
     assert 0 < drift < 0.1
-    assert "not evaluated" in text
+    assert "roughly 500–600 Hz" in text
+    assert "**not evaluated (needs the coarse, medium and fine levels)**" in text
     assert str(report) in capsys.readouterr().out
 
 
@@ -144,3 +146,55 @@ def test_tripped_energy_drift_guard_stops_without_writing_a_report(tmp_path, cap
     err = capsys.readouterr().err
     assert "energy-drift guard" in err
     assert "no report written" in err
+
+
+def replaying_ccx(tmp_path, solved, overrides=None):
+    """A ccx stand-in that hands back the .dat a real run left in `solved` for the same mesh
+    level and run, or the one in `overrides` for that level and run when there is one."""
+    lookup = f'"{overrides}/$level/$2/$2.dat"' if overrides else '""'
+    return fake_ccx(
+        tmp_path,
+        'level=$(basename "$(dirname "$PWD")")\n'
+        f"override={lookup}\n"
+        'if [ -f "$override" ]; then cp "$override" .; '
+        f'else cp "{solved}/$level/$2/$2.dat" .; fi\n'
+        "echo ' Job finished'",
+    )
+
+
+def run_all_levels(tmp_path, ccx):
+    report = tmp_path / "REPORT.md"
+    code = main(["--report", str(report), "--work-dir", str(tmp_path / "work"), "--ccx", str(ccx)])
+    return code, report
+
+
+@needs_ccx
+def test_all_three_levels_within_tolerance_pass_with_exit_code_0(tmp_path, capsys, all_levels):
+    code, report = run_all_levels(tmp_path, replaying_ccx(tmp_path, all_levels.work_dir))
+
+    assert code == 0
+    text = report.read_text()
+    for name, segments in (("coarse", 1), ("medium", 2), ("fine", 4)):
+        assert re.search(rf"^\| {name} \| {segments} \| ", text, re.MULTILINE)
+    assert "| Verdict | **PASS** |" in text
+    assert "Verdict: PASS" in capsys.readouterr().out
+
+
+@needs_ccx
+def test_a_failing_level_still_writes_the_report_and_exits_with_1(tmp_path, capsys, all_levels):
+    # The coarse quasi-static run of the offset-tension variant: its strings sit at T₀ + 10 N,
+    # 4 % above the pre-tension, so the bed is about 4 % stiffer than the reference.
+    overrides = tmp_path / "overrides"
+    deck = offset_tension_variant(generate_deck(STRING_BED, COARSE, QUASI_STATIC), shift=10.0)
+    run_ccx(deck, overrides / "coarse" / QUASI_STATIC, CCX)
+    ccx = replaying_ccx(tmp_path, all_levels.work_dir, overrides)
+
+    code, report = run_all_levels(tmp_path, ccx)
+
+    assert code == 1
+    text = report.read_text()
+    row = re.search(r"^\| coarse \| 1 \| (?:\S+ \| ){7}(\S+) \|", text, re.MULTILINE)
+    assert row is not None
+    assert float(row.group(1)) == pytest.approx(4.0, abs=0.5)
+    assert "| Verdict | **FAIL** |" in text
+    assert "Verdict: FAIL" in capsys.readouterr().out

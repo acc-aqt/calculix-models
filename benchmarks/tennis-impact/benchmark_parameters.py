@@ -88,6 +88,16 @@ STRING_BED = BenchmarkParameters(
 )
 
 
+STIFFNESS_TOLERANCE_PERCENT = 2.0
+"""The verdict's limit on |centre stiffness error| against the same-discretisation reference."""
+FREQUENCY_TOLERANCE_PERCENT = 1.0
+"""The verdict's limit on |fundamental frequency error| against the same-discretisation
+reference."""
+PUBLISHED_FREQUENCY_RANGE = (500.0, 600.0)
+"""Roughly the fundamental frequency in Hz of real racket string beds; for information only,
+never part of the verdict."""
+
+
 @dataclass(frozen=True)
 class MeshLevel:
     """How many spring segments each bay is split into."""
@@ -102,5 +112,11 @@ class MeshLevel:
 
 
 COARSE = MeshLevel("coarse", segments_per_bay=1)
+MEDIUM = MeshLevel("medium", segments_per_bay=2)
+FINE = MeshLevel("fine", segments_per_bay=4)
 
-MESH_LEVELS = (COARSE,)
+MESH_LEVELS = (COARSE, MEDIUM, FINE)
+
+FINE_REFERENCE = MeshLevel("fine reference", segments_per_bay=8)
+"""The discretisation of the fine reference frequency: twice the fine level's, for the
+tension-net reference only, never solved with ccx."""

@@ -6,6 +6,7 @@ from deck import generate_deck
 from runner import (
     GuardError,
     find_ccx,
+    fine_reference_frequency,
     free_vibration_result,
     rest_run_result,
     run_ccx,
@@ -102,3 +103,29 @@ def test_coarse_centre_stiffness_is_within_2_percent_of_the_same_discretisation_
     assert abs(result.stiffness_error) < 2.0
     assert result.mean_deflection == pytest.approx(2.5 / 26.54, rel=2e-2)
     assert result.hold_samples >= 5 * 20
+
+
+def test_fine_reference_frequency_is_the_tension_net_fundamental_at_8_segments_per_bay():
+    # Prototype: 776.13 Hz on coarse, 776.86 Hz on medium, 777.04 Hz on fine and 777.08 Hz at
+    # 8 segments per bay.
+    assert fine_reference_frequency(STRING_BED) == pytest.approx(777.08, abs=0.01)
+
+
+@needs_ccx
+def test_every_level_passes_the_guards_and_matches_its_same_discretisation_reference(all_levels):
+    assert [r.rest.mesh_level.segments_per_bay for r in all_levels.results] == [1, 2, 4]
+    for result in all_levels.results:
+        assert result.rest.tension_deviation < 1e-3
+        assert result.free_vibration.energy_drift < 1e-2
+        assert abs(result.quasi_static.stiffness_error) < 2.0
+        assert abs(result.free_vibration.frequency_error) < 1.0
+
+
+@needs_ccx
+def test_frequency_converges_towards_the_fine_reference_over_coarse_medium_and_fine(all_levels):
+    fine_reference = fine_reference_frequency(STRING_BED)
+    gaps = [abs(r.free_vibration.measured_frequency - fine_reference) for r in all_levels.results]
+
+    assert gaps[0] > gaps[1] > gaps[2]
+    # Prototype: coarse, medium and fine sit about 0.95, 0.23 and 0.05 Hz below it.
+    assert gaps == pytest.approx([0.95, 0.23, 0.05], abs=0.02)

@@ -1,7 +1,7 @@
 """Run the string-bed benchmark at the selected mesh levels and write the markdown report.
 
-Exit codes: 0 no verdict (it needs the coarse, medium and fine levels), 2 ccx
-missing or failed, or a sanity guard tripped (no report is written).
+Exit codes: 0 PASS (or no verdict because not all of the coarse, medium and fine levels were
+run), 1 FAIL, 2 ccx missing or failed, or a sanity guard tripped (no report is written).
 """
 
 import argparse
@@ -10,8 +10,8 @@ import sys
 from pathlib import Path
 
 from benchmark_parameters import MESH_LEVELS, STRING_BED
-from report import VERDICT_TEXT, render_report
-from runner import CcxError, ccx_version, find_ccx, run_level
+from report import Verdict, render_report, verdict, verdict_text
+from runner import CcxError, ccx_version, find_ccx, fine_reference_frequency, run_level
 
 HERE = Path(__file__).resolve().parent
 LEVELS_BY_NAME = {level.name: level for level in MESH_LEVELS}
@@ -39,9 +39,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"{error}\nStopped; no report written.", file=sys.stderr)
         return 2
 
-    args.report.write_text(render_report(results, STRING_BED, version))
-    print(f"Report written to {args.report}\nVerdict: {VERDICT_TEXT}")
-    return 0
+    fine_reference = fine_reference_frequency(STRING_BED)
+    args.report.write_text(render_report(results, STRING_BED, version, fine_reference))
+    evaluated = verdict(results)
+    print(f"Report written to {args.report}\nVerdict: {verdict_text(evaluated)}")
+    return 1 if evaluated is Verdict.FAIL else 0
 
 
 def _given_ccx(given: str) -> Path:

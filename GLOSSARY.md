@@ -256,7 +256,7 @@ A point where a main string and a cross string meet. Both strings share one node
 _Avoid_: Intersection, junction, knot
 
 **Bay**:
-The part of a string between two neighbouring crossings, or between a crossing and the head ellipse. A tennis-impact mesh level splits each bay into the same number of spring segments: 1 on the coarse level.
+The part of a string between two neighbouring crossings, or between a crossing and the head ellipse. A tennis-impact mesh level splits each bay into the same number of spring segments: 1 on coarse, 2 on medium and 4 on fine.
 _Avoid_: Span, segment (a segment is one spring element)
 
 **Pre-tension**:
@@ -290,3 +290,11 @@ _Avoid_: Bed stiffness, string-bed stiffness, spring rate
 **Free-vibration run**:
 The explicit run that starts the undeformed bed with a z-velocity shaped like the reference fundamental mode and lets it swing for at least 10 periods. Its fundamental frequency comes from the zero crossings of the centre-node displacement; the energy-drift guard checks that the total energy stays within 1 % of its initial value.
 _Avoid_: Pluck test, modal run, eigenvalue run
+
+**Fine reference frequency**:
+The tension-net reference's fundamental at 8 segments per bay, twice the fine level's, shown beside every level's measured frequency for information: the gap to it is mostly that level's discretisation error, while the gap to its same-discretisation reference is the solver's. It is never solved with ccx.
+_Avoid_: Converged frequency, exact frequency
+
+**Tennis-impact verdict**:
+PASS when, on every one of the coarse, medium and fine levels, the centre stiffness is within ±2 % and the fundamental frequency within ±1 % of the tension-net reference at the same discretisation; otherwise FAIL. There is no verdict unless all three levels were run. The published frequency range of real string beds, roughly 500–600 Hz, is shown for information only.
+_Avoid_: Stage-1 result, pass criteria
