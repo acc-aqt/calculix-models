@@ -1,7 +1,7 @@
 """Run a stage of the tennis-impact study at the selected mesh levels and write its report.
 
-Stage 1, the default, is the string bed and writes REPORT.md; stage 2 is the ball's squeeze run
-and writes REPORT-stage2.md.
+Stage 1, the default, is the string bed and writes REPORT.md; stage 2 is the ball's squeeze and
+drop runs and writes REPORT-stage2.md.
 
 Exit codes: 0 PASS (or no verdict because not all of the coarse, medium and fine levels were
 run), 1 FAIL, 2 ccx missing or failed, or a sanity guard tripped (no report is written).
@@ -10,11 +10,10 @@ run), 1 FAIL, 2 ccx missing or failed, or a sanity guard tripped (no report is w
 import argparse
 import shutil
 import sys
-import time
 from pathlib import Path
 
 from ball_report import ball_verdict, render_ball_report
-from ball_runner import run_squeeze
+from ball_runner import run_ball_level
 from benchmark_parameters import BALL, BALL_MESH_LEVELS, MESH_LEVELS, STRING_BED
 from report import Verdict, render_report, verdict, verdict_text
 from runner import CcxError, ccx_version, find_ccx, fine_reference_frequency, run_level
@@ -61,11 +60,13 @@ def _stage_2(args: argparse.Namespace, ccx: Path) -> int:
         version = ccx_version(ccx)
         results = []
         for name in args.levels:
-            print(f"Running mesh level {name}, squeeze run ...", flush=True)
-            started = time.perf_counter()
-            result = run_squeeze(BALL_LEVELS_BY_NAME[name], BALL, args.work_dir, ccx)
-            wall_time = time.perf_counter() - started
-            print(f"  {result.increments} increments in {wall_time:.1f} s", flush=True)
+            print(f"Running mesh level {name}, squeeze and drop runs ...", flush=True)
+            result = run_ball_level(BALL_LEVELS_BY_NAME[name], BALL, args.work_dir, ccx)
+            for run, record in (("squeeze run", result.squeeze), ("drop run", result.drop)):
+                print(
+                    f"  {run}: {record.increments} increments in {record.wall_time:.1f} s",
+                    flush=True,
+                )
             results.append(result)
     except CcxError as error:
         print(f"{error}\nStopped; no report written.", file=sys.stderr)
@@ -93,7 +94,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         type=int,
         choices=sorted(REPORTS),
         default=1,
-        help="1: the string bed (default); 2: the ball's squeeze run",
+        help="1: the string bed (default); 2: the ball's squeeze and drop runs",
     )
     parser.add_argument(
         "--levels",

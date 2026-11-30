@@ -1,24 +1,40 @@
 """Markdown report of the tennis-impact stage-2 ball runs at the mesh levels that were run."""
 
+import math
 from collections.abc import Sequence
 
 from ball import INNER_CUBE
-from ball_deck import PLATE_HALF_WIDTH, PLATE_THICKNESS, generate_squeeze_deck
-from ball_runner import SqueezeResult
+from ball_deck import (
+    DROP_GAP,
+    PLATE_HALF_WIDTH,
+    PLATE_THICKNESS,
+    generate_drop_deck,
+    generate_squeeze_deck,
+)
+from ball_runner import PENETRATION_TOLERANCE, BallLevelResult, SqueezeResult
 from benchmark_parameters import BALL_MESH_LEVELS, BallParameters
 from report import Verdict, verdict_text
+from runner import ENERGY_DRIFT_TOLERANCE
+
+ITF_DROP_HEIGHT = 254
+"""The ITF rebound test's drop height in cm onto concrete."""
+ITF_REBOUND = (135, 147)
+"""The ITF rebound band in cm from ITF_DROP_HEIGHT."""
+CROSS_CONTACT_TIME = (4.0, 4.5)
+"""A real ball's measured contact time in ms on a rigid surface (Cross 1999; arXiv 1708.01282)."""
 
 
-def ball_verdict(results: Sequence[SqueezeResult], params: BallParameters) -> Verdict | None:
+def ball_verdict(results: Sequence[BallLevelResult], params: BallParameters) -> Verdict | None:
     """PASS when every level's deformation at the target force is inside the ITF band; None
-    unless the coarse, medium and fine levels were all run."""
-    if {r.mesh_level for r in results} < set(BALL_MESH_LEVELS):
+    unless the coarse, medium and fine levels were all run. The drop run does not enter it."""
+    squeezes = [r.squeeze for r in results]
+    if {r.mesh_level for r in squeezes} < set(BALL_MESH_LEVELS):
         return None
-    return Verdict.PASS if all(_inside(r, params) for r in results) else Verdict.FAIL
+    return Verdict.PASS if all(_inside(r, params) for r in squeezes) else Verdict.FAIL
 
 
 def render_ball_report(
-    results: Sequence[SqueezeResult], params: BallParameters, ccx_version: str
+    results: Sequence[BallLevelResult], params: BallParameters, ccx_version: str
 ) -> str:
     verdict_line = verdict_text(ball_verdict(results, params))
     lines = [
@@ -32,8 +48,10 @@ def render_ball_report(
         f"| Verdict | **{verdict_line}** |",
         "",
         *_parameters_section(params),
-        *_time_increment_section(results),
-        *_squeeze_section(results, params),
+        *_time_increment_section([r.squeeze for r in results]),
+        *_squeeze_section([r.squeeze for r in results], params),
+        *_drop_section(results),
+        *_cost_section(results),
         *_verdict_section(verdict_line, params),
     ]
     return "\n".join(lines)
@@ -41,6 +59,7 @@ def render_ball_report(
 
 def _parameters_section(params: BallParameters) -> list[str]:
     deck = generate_squeeze_deck(params, BALL_MESH_LEVELS[0])
+    drop = generate_drop_deck(params, BALL_MESH_LEVELS[0])
     rubber = deck.material
     low, high = params.deformation_band
     return [
@@ -71,6 +90,10 @@ def _parameters_section(params: BallParameters) -> list[str]:
         f"({deck.step_time * 1e3:.1f} ms), the squeeze period being "
         f"{deck.squeeze_period * 1e3:.2f} ms, the ball's mass on its Hertz squeeze stiffness "
         f"at {params.target_force:g} N |",
+        f"| Drop run | the ball starts {DROP_GAP:g} mm above the fixed plate at "
+        f"{params.drop_speed / 1e3:g} m/s, the speed of the ITF drop from {ITF_DROP_HEIGHT} cm, "
+        f"with no gravity, and runs for {drop.step_time * 1e3:.2f} ms: the flight over the gap "
+        f"and twice Hertz's contact time, {drop.hertz_contact_time * 1e3:.2f} ms |",
         "| Procedure | `*DYNAMIC, EXPLICIT, DIRECT` with NLGEOM; "
         f"Δt = {params.safety_factor:g} × Δt_crit |",
         "",
@@ -118,6 +141,63 @@ def _squeeze_section(results: Sequence[SqueezeResult], params: BallParameters) -
         f"| {r.mesh_level.name} | {r.deformation_at_target:.2f} | {low:g}–{high:g} "
         f"| {'yes' if _inside(r, params) else 'no'} |"
         for r in results
+    ]
+    return [*lines, ""]
+
+
+def _drop_section(results: Sequence[BallLevelResult]) -> list[str]:
+    low, high = ITF_REBOUND
+    lines = [
+        "## Drop run",
+        "",
+        "The ball is lossless, so it should leave the plate at its drop speed. The rebound speed "
+        "is its mean z-velocity, its momentum over its mass, at the end of the run; the COR is "
+        "the rebound speed over the drop speed, and what the ball lacks rings on in it as "
+        "vibration. The contact time runs from the first to the last printed time with a "
+        "nonzero contact force on the fixed plate.",
+        "",
+        "Two guards check each drop run and stop the command, with no report, when they trip. "
+        "The energy drift is the largest change of the ball's total energy from its initial "
+        "kinetic energy: kinetic energy from every node's velocity and lumped mass, plus ccx's "
+        "internal energy ELSE, plus the energy in the penalty contact springs; it must stay "
+        f"within {ENERGY_DRIFT_TOLERANCE:.0%}. The penetration is the deepest a ball node went "
+        f"into the plate; it must stay within {PENETRATION_TOLERANCE:g} h, h the mean edge of "
+        "the ball's surface faces.",
+        "",
+        "| Mesh level | Rebound speed (m/s) | COR | Contact time (ms) | Peak contact force (N) "
+        "| Energy drift (%) | Penetration (mm) | Penetration tolerance (mm) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    lines += [
+        f"| {d.mesh_level.name} | {d.rebound_speed / 1e3:.2f} | {d.cor:.3f} "
+        f"| {d.contact_time * 1e3:.2f} | {d.peak_force:.0f} | {d.energy_drift * 100:.2f} "
+        f"| {d.penetration:.2f} | {d.penetration_tolerance:.2f} |"
+        for d in (r.drop for r in results)
+    ]
+    low_cor, high_cor = (math.sqrt(h / ITF_DROP_HEIGHT) for h in ITF_REBOUND)
+    cross_low, cross_high = CROSS_CONTACT_TIME
+    return [
+        *lines,
+        "",
+        "For information only, outside the verdict: a real ball rebounds "
+        f"{low}–{high} cm from {ITF_DROP_HEIGHT} cm, a COR of {low_cor:.2f}–{high_cor:.2f} (ITF), "
+        f"and stays on a rigid surface for about {cross_low:g}–{cross_high:g} ms (Cross). "
+        "The model's ball has no losses, so its COR is expected to sit above the ITF band.",
+        "",
+    ]
+
+
+def _cost_section(results: Sequence[BallLevelResult]) -> list[str]:
+    lines = [
+        "## Run cost",
+        "",
+        "| Mesh level | Run | Increments | Wall time (s) |",
+        "|---|---|---:|---:|",
+    ]
+    lines += [
+        f"| {record.mesh_level.name} | {run} | {record.increments} | {record.wall_time:.1f} |"
+        for r in results
+        for run, record in (("squeeze", r.squeeze), ("drop", r.drop))
     ]
     return [*lines, ""]
 

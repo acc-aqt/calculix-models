@@ -82,6 +82,21 @@ class DropResult:
         return self.rebound_speed / self.drop_speed
 
 
+@dataclass(frozen=True)
+class BallLevelResult:
+    squeeze: SqueezeResult
+    drop: DropResult
+
+
+def run_ball_level(
+    level: BallMeshLevel, params: BallParameters, work_dir: Path, ccx: Path
+) -> BallLevelResult:
+    """The squeeze run, then the drop run. Raises CcxError or GuardError."""
+    return BallLevelResult(
+        run_squeeze(level, params, work_dir, ccx), run_drop(level, params, work_dir, ccx)
+    )
+
+
 def run_squeeze(
     level: BallMeshLevel, params: BallParameters, work_dir: Path, ccx: Path
 ) -> SqueezeResult:
