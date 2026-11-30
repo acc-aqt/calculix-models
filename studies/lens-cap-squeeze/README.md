@@ -16,7 +16,10 @@ directions ([Comparison](#comparison-with-out-73)).
 
 The study was built in two parts, [#59](https://github.com/acc-aqt/calculix-models/issues/59)
 (mesh and faces) and [#60](https://github.com/acc-aqt/calculix-models/issues/60) (squeeze and
-comparison), from the spec [#52](https://github.com/acc-aqt/calculix-models/issues/52).
+comparison), from the spec [#52](https://github.com/acc-aqt/calculix-models/issues/52). Why it
+uses C3D10 from `cad_mesh` instead of C3D20R, straight-sided elements, the whole cap on soft
+springs and no Python harness is recorded in
+[ADR 0006](../../docs/adr/0006-lens-cap-step-route-modelling-choices.md).
 
 ![The squeezed cap, coloured by von Mises stress](figures/fig6-mises.png)
 
