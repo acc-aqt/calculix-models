@@ -2,9 +2,11 @@
 drop run at maximum compression, one panel per mesh level, each with its caption.
 
 The result figures pick their frame from the .dat, where the plate's force is printed, and
-find the .frd dataset written at the same time: ccx prints and writes at the same increments.
+find the .frd datasets written at the same time: ccx prints and writes at the same increments.
+They colour the ball by its von Mises stress, on one fixed scale per figure for all levels.
 """
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -14,14 +16,13 @@ from ball_deck import (
     FIXED_PLATE,
     PLATE_HALF_WIDTH,
     PLATE_THICKNESS,
-    PUSHING_PLATE,
     SQUEEZE,
     DropDeck,
     SqueezeDeck,
     generate_drop_deck,
     generate_squeeze_deck,
 )
-from ball_renders import model_script, squashed_script
+from ball_renders import BELOW, model_script, squashed_script
 from benchmark_parameters import BallMeshLevel, BallParameters
 from dat import TOTAL, read_printed_histories
 from frd import Dataset, read_frd_datasets
@@ -30,14 +31,22 @@ from runner import result_files
 
 FIRST_FIGURE = 7
 """Stage 2's figures are numbered on from stage 1's six."""
+SQUEEZE_STRESS_TOP = 0.16
+"""The top of the squeeze figure's von Mises scale in MPa, just above the coarse ball's peak,
+the highest of the three levels (0.151 MPa); the fine ball's is 0.105 MPa."""
+DROP_STRESS_TOP = 0.26
+"""The top of the drop figure's von Mises scale in MPa, just above the coarse ball's peak, the
+highest of the three levels (0.257 MPa); the fine ball's is 0.161 MPa."""
 
 
 @dataclass(frozen=True)
 class _Frame:
-    """The .frd dataset a figure shows, its cgx `ds` number and the plate's force then."""
+    """The .frd datasets a figure shows, the stresses' cgx `ds` number and the plate's force
+    then."""
 
     number: int
-    dataset: Dataset
+    displacement: Dataset
+    stress: Dataset
     force: float
 
     def closing(self, deck: SqueezeDeck | DropDeck) -> float:
@@ -46,7 +55,13 @@ class _Frame:
 
     def vertical(self, deck: SqueezeDeck | DropDeck, node_set: str) -> float:
         nodes = deck.ball.node_sets.get(node_set) or deck.plate_nodes[node_set]
-        return self.dataset.values[nodes[0]][2]
+        return self.displacement.values[nodes[0]][2]
+
+    def peak_stress(self, deck: SqueezeDeck | DropDeck) -> tuple[float, int]:
+        """The largest von Mises stress in MPa at the ball's surface and its node."""
+        return max(
+            (_von_mises(s), n) for n, s in self.stress.values.items() if n in deck.ball.nodes
+        )
 
 
 def required_files(levels: list[BallMeshLevel], work_dir: Path) -> list[Path]:
@@ -84,7 +99,9 @@ def figures(levels: list[BallMeshLevel], params: BallParameters, work_dir: Path)
             Panel(
                 level.label,
                 f"fig{FIRST_FIGURE + 1}-squeeze-{level.name}.png",
-                squashed_script(squeeze_frd.name, target.number),
+                squashed_script(
+                    squeeze_frd.name, target.number, squeeze_deck.plate_elements, SQUEEZE_STRESS_TOP
+                ),
                 squeeze_frd,
                 squeeze_caption(level, squeeze_deck, params, target),
             )
@@ -93,7 +110,9 @@ def figures(levels: list[BallMeshLevel], params: BallParameters, work_dir: Path)
             Panel(
                 level.label,
                 f"fig{FIRST_FIGURE + 2}-drop-{level.name}.png",
-                squashed_script(drop_frd.name, peak.number),
+                squashed_script(
+                    drop_frd.name, peak.number, drop_deck.plate_elements, DROP_STRESS_TOP
+                ),
                 drop_frd,
                 drop_caption(level, drop_deck, peak),
             )
@@ -127,29 +146,23 @@ def squeeze_caption(
 ) -> str:
     target = params.target_force
     return (
-        f"The {level.label} ball in the squeeze run at t = {frame.dataset.time * 1e3:.3f} ms, "
+        f"The {level.label} ball in the squeeze run at t = {frame.stress.time * 1e3:.3f} ms, "
         f"the first printed time at which the fixed plate's reaction reaches {target:g} N: "
         f"F = {frame.force:.1f} N. The poles have closed by d = {frame.closing(deck):.2f} mm; "
         f"REPORT-stage2.md interpolates the deformation at exactly {target:g} N between this "
-        "and the printed time before. Drawn at true scale, seen from −y; the colour is the "
-        f"vertical displacement u_z, 0 on the fixed plate and "
-        f"{_signed(frame.vertical(deck, PUSHING_PLATE))} mm on the pushing plate, which has "
-        "moved down by the deformation plus the penalty contact's penetration at both plates. "
-        "Squeezed from both sides, the ball as a whole moves down by about half as much, so "
-        "its colour changes little except near the flattened poles."
+        f"and the printed time before. {_stress_sentence(deck, frame, SQUEEZE_STRESS_TOP, gap=0.0)}"
     )
 
 
 def drop_caption(level: BallMeshLevel, deck: DropDeck, frame: _Frame) -> str:
     pole = -frame.vertical(deck, POLE)
     return (
-        f"The {level.label} ball in the drop run at t = {frame.dataset.time * 1e3:.3f} ms, the "
+        f"The {level.label} ball in the drop run at t = {frame.stress.time * 1e3:.3f} ms, the "
         f"printed time of the largest contact force, F = {frame.force:.0f} N: maximum "
         f"compression. The poles have closed by {frame.closing(deck):.2f} mm. The pole has "
         f"moved down by {pole:.2f} mm from {deck.gap:g} mm above the fixed plate, so it is "
-        f"{_against_plate(pole - deck.gap)}. Drawn at true scale, seen from −y; the colour is "
-        "the vertical displacement u_z since the start, which also counts the ball's flight: "
-        f"{_signed(frame.vertical(deck, TOP_POLE))} mm at the top pole."
+        f"{_against_plate(pole - deck.gap)}. "
+        f"{_stress_sentence(deck, frame, DROP_STRESS_TOP, deck.gap)}"
     )
 
 
@@ -170,11 +183,54 @@ def _peak_frame(frd: Path, dat: Path) -> _Frame:
 
 def _frame_at(frd: Path, time: float, force: float) -> _Frame:
     datasets = read_frd_datasets(frd)
-    number = min(
-        (n for n, dataset in enumerate(datasets, start=1) if dataset.name == "DISP"),
-        key=lambda n: abs(datasets[n - 1].time - time),
+
+    def nearest(name: str) -> int:
+        return min(
+            (n for n, dataset in enumerate(datasets, start=1) if dataset.name == name),
+            key=lambda n: abs(datasets[n - 1].time - time),
+        )
+
+    displacement, stress = nearest("DISP"), nearest("STRESS")
+    return _Frame(stress, datasets[displacement - 1], datasets[stress - 1], force)
+
+
+def _stress_sentence(deck: SqueezeDeck | DropDeck, frame: _Frame, top: float, gap: float) -> str:
+    """How the figure is coloured and where the surface's von Mises stress peaks, measured
+    against the lower contact patch: the ball's nodes below the fixed plate's surface, `gap`
+    mm under the pole's starting point."""
+    (pole,) = deck.ball.node_sets[POLE]
+    plate_surface = deck.ball.nodes[pole][2] - gap
+    peak, node = frame.peak_stress(deck)
+    x, y, z = deck.ball.nodes[node]
+    patch = max(
+        math.hypot(*deck.ball.nodes[n][:2])
+        for n, u in frame.displacement.values.items()
+        if n in deck.ball.nodes and deck.ball.nodes[n][2] + u[2] < plate_surface
     )
-    return _Frame(number, datasets[number - 1], force)
+    off_axis = math.hypot(x, y)
+    where = (
+        ("at the pole" if z < 0 else "at the top pole")
+        if off_axis < 1e-6
+        else f"on the ball's {'lower' if z < 0 else 'upper'} half {off_axis:.1f} mm from its "
+        "vertical axis"
+    )
+    return (
+        f"The colour is the von Mises stress σ_vM in MPa on a fixed scale from 0 to {top:g} MPa "
+        "for all three levels, drawn on the ball at true scale and seen from −y, "
+        f"{BELOW}° from below, with the plates hidden so the contact patch shows. The surface's "
+        f"von Mises stress peaks at {peak:.3f} MPa, {where}; the nodes in contact with the "
+        f"fixed plate reach {patch:.1f} mm out. These are ccx's nodal stresses, extrapolated "
+        "from each element's integration points and averaged over the elements at a node. "
+        "Only a few elements span the contact patch, so the peak depends on the mesh level, "
+        "and on a coarse ball the colour bands follow the element edges."
+    )
+
+
+def _von_mises(s: tuple[float, ...]) -> float:
+    xx, yy, zz, xy, yz, zx = s
+    return math.sqrt(
+        0.5 * ((xx - yy) ** 2 + (yy - zz) ** 2 + (zz - xx) ** 2) + 3 * (xy**2 + yz**2 + zx**2)
+    )
 
 
 def _against_plate(depth: float) -> str:
@@ -186,7 +242,3 @@ def _against_plate(depth: float) -> str:
         f"{-depth:.2f} mm above the plate's surface, in the middle of the contact patch, while "
         "the nodes around it press into the plate"
     )
-
-
-def _signed(value: float) -> str:
-    return f"{value:.2f}".replace("-", "−")

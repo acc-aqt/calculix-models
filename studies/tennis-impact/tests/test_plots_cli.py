@@ -114,6 +114,11 @@ def test_stage_2_renders_the_ball_squeeze_and_drop_next_to_stage_1s_figures(tmp_
     drop = re.search(r"the largest contact force, F = (\d+) N", page)
     assert drop is not None
     assert 400 < float(drop.group(1)) < 560
+    # Prototype: the surface's von Mises stress peaks at 0.257 MPa in the drop run's contact
+    # patch, at the pole's neighbours.
+    peaks = re.findall(r"von Mises stress peaks at (\d\.\d+) MPa", page)
+    assert len(peaks) == 2
+    assert 0.2 < float(peaks[1]) < 0.3
 
 
 def test_stage_2_missing_drop_output_writes_no_figures(tmp_path, capsys):

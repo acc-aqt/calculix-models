@@ -2,16 +2,19 @@
 
 The model view reads the squeeze run's .inp, which carries the node sets and the contact
 surfaces, and shows the ball cut in half through its pole, between the two plates. The result
-views read a run's .frd, which holds the displacements of the ball's surface (and in the
-squeeze run of the plates), and show the ball squashed at true scale, seen from the side.
+views read a run's .frd, which holds the displacements and stresses of the ball's surface (and
+in the squeeze run the plates' displacements), and show the ball squashed at true scale,
+coloured by its von Mises stress and seen from a little below with the plates hidden.
 """
 
 from ball import BALL_SURFACE_NODES, POLE, Ball
 from ball_deck import FIXED_PLATE, PUSHING_PLATE
 from renders import set_commands
 
-VERTICAL = 3
-"""cgx entity number of the z component of a DISP dataset."""
+VON_MISES = 7
+"""cgx entity number of the von Mises stress of a STRESS dataset."""
+BELOW = 20
+"""Degrees the result views look up from the side at the ball's underside."""
 CUT_TOLERANCE = 1e-9
 """How far in mm a node may lie in front of the cut plane y = 0 and still be kept."""
 
@@ -56,17 +59,24 @@ def model_script(inp_name: str, ball: Ball) -> str:
     return "\n".join(lines) + "\n"
 
 
-def squashed_script(frd_name: str, dataset: int) -> str:
-    """The ball deformed by `dataset` at true scale, seen from the side, coloured by its
-    vertical displacement u_z."""
+def squashed_script(frd_name: str, dataset: int, plates: tuple[int, ...], top: float) -> str:
+    """The ball deformed by the STRESS `dataset` at true scale, coloured by its von Mises
+    stress on a fixed scale from 0 to `top` MPa. The plates are deleted and the view is tilted
+    BELOW degrees up from the side, so the contact patch under the ball shows. `plot ev` would
+    hide them too, but it draws the faces inside the ball, whose nodes the .frd has no
+    displacements for, undeformed and poking out of it."""
     lines = [
         f"read {frd_name}",
+        *set_commands("PLATES", plates, "e"),
         "rot y",
-        "frame",
-        f"ds {dataset} e {VERTICAL}",
+        f"rot u -{BELOW}",
+        f"ds {dataset} e {VON_MISES}",
         "view disp",
         "scal d 1",
+        "zap PLATES",
         "frame",
+        "min 0",
+        f"max {top:g}",
         "hcpy png",
         "quit",
     ]

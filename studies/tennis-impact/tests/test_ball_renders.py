@@ -54,12 +54,20 @@ def test_model_script_colours_the_two_kept_elements_that_meet_at_the_pole(level)
     assert all(pole in ball.elements[e] for e in marked)
 
 
-def test_squashed_script_shows_the_vertical_displacement_of_its_dataset_at_true_scale():
-    script = squashed_script("drop.frd", dataset=30)
+def test_squashed_script_shows_the_von_mises_stress_of_its_dataset_at_true_scale():
+    script = squashed_script("drop.frd", dataset=89, plates=tuple(range(257, 273)), top=0.3)
     lines = script.splitlines()
 
     assert lines[0] == "read drop.frd"
-    assert "ds 30 e 3" in lines
+    assert "ds 89 e 7" in lines
     assert "view disp" in lines
     assert "scal d 1" in lines
+    assert ["min 0", "max 0.3"] == [line for line in lines if line.split()[0] in ("min", "max")]
     assert "hcpy png" in lines
+
+
+def test_squashed_script_hides_the_plates_so_the_contact_patch_shows_from_below():
+    script = squashed_script("drop.frd", dataset=89, plates=tuple(range(257, 273)), top=0.3)
+
+    assert set_members(script, "PLATES", "e") == list(range(257, 273))
+    assert "zap PLATES" in script.splitlines()
