@@ -1,0 +1,15 @@
+[project]
+name = "lens-cap-squeeze"
+version = "0.1.0"
+description = "The lens cap finger squeeze rebuilt from its STEP file through the calculix MCP, compared with the hand-scripted quarter-hex model"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
