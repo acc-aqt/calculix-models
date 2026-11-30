@@ -8,7 +8,7 @@ is a master of a node-to-surface penalty contact with the ball's surface nodes a
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from ball import (
     BALL_ELEMENTS,
@@ -31,6 +31,9 @@ SQUEEZE = "squeeze"
 """The ccx job name of the squeeze run."""
 DROP = "drop"
 """The ccx job name of the drop run."""
+DROP_FORCE = "dropforce"
+"""The ccx job name of the drop run's force job: the same deck, printing only the fixed plate's
+total force, at every increment."""
 FIXED_PLATE = "FIXED"
 PUSHING_PLATE = "PUSHER"
 RAMP = "RAMP"
@@ -120,7 +123,16 @@ class DropDeck(BallDeck):
     """How far in mm the ball's pole starts above the fixed plate."""
     hertz_contact_time: float
     """Hertz's estimate in s of how long the ball stays on the plate."""
+    force_text: str
+    """The force job's deck."""
     run: str = DROP
+
+    @property
+    def force_job(self) -> "DropDeck":
+        """The drop run as its force job. ccx 2.24 keeps one output frequency for every print
+        and file card, so the drop run itself cannot print the plate force at every increment
+        without printing every ball node's velocity at every increment too."""
+        return replace(self, text=self.force_text, run=DROP_FORCE)
 
 
 def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> SqueezeDeck:
@@ -192,7 +204,7 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
     frequency = max(1, increments // DROP_OUTPUT_FRAMES)
     plate_bottom = -params.radius - DROP_GAP - PLATE_THICKNESS
     plates = _Plates(params.radius, model.ball, [(FIXED_PLATE, plate_bottom, "S2")])
-    lines = [
+    setup = [
         "*HEADING",
         "Tennis impact stage 2, ball drop run",
         *model.cards(plates),
@@ -203,6 +215,8 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
         f"*STEP, NLGEOM, INC={increments + 100}",
         "*DYNAMIC, EXPLICIT, DIRECT",
         f"{model.time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
+    ]
+    outputs = [
         f"*NODE PRINT, NSET={FIXED_PLATE}, FREQUENCY={frequency}, TOTALS=ONLY",
         "RF",
         f"*EL PRINT, ELSET={BALL_ELEMENTS}, FREQUENCY={frequency}, TOTALS=ONLY",
@@ -215,10 +229,11 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
         "U",
         f"*EL FILE, NSET={BALL_SURFACE_NODES}, FREQUENCY={frequency}",
         "S",
-        "*END STEP",
     ]
+    force_output = [f"*NODE PRINT, NSET={FIXED_PLATE}, FREQUENCY=1, TOTALS=ONLY", "RF"]
     return DropDeck(
-        text="\n".join(lines) + "\n",
+        text="\n".join([*setup, *outputs, "*END STEP"]) + "\n",
+        force_text="\n".join([*setup, *force_output, "*END STEP"]) + "\n",
         plate_nodes=plates.node_sets,
         plate_elements=plates.elements,
         step_time=step_time,

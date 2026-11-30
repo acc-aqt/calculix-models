@@ -153,7 +153,7 @@ def _drop_section(results: Sequence[BallLevelResult]) -> list[str]:
         "The ball is lossless, so it should leave the plate at its drop speed. The rebound speed "
         "is its mean z-velocity, its momentum over its mass, at the end of the run; the COR is "
         "the rebound speed over the drop speed, and what the ball lacks rings on in it as "
-        "vibration. The contact time runs from the first to the last printed time with a "
+        "vibration. The contact time runs from the first to the last increment with a "
         "nonzero contact force on the fixed plate.",
         "",
         "Two guards check each drop run and stop the command, with no report, when they trip. "

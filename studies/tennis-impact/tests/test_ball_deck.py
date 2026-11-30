@@ -126,6 +126,19 @@ def test_drop_deck_prints_what_the_guards_need_about_100_times(coarse_drop):
     assert f"*NODE PRINT, NSET=BALLN, FREQUENCY={f}\nV\n" in text
 
 
+def test_drop_force_job_is_the_drop_deck_printing_only_the_plate_force_at_every_increment(
+    coarse_drop,
+):
+    # ccx 2.24 keeps one output frequency for every print and file card, so printing the plate
+    # force at every increment in the drop run itself would print every ball node's velocity at
+    # every increment too: about 600 MB of .dat on the fine ball.
+    job = coarse_drop.force_job
+    setup = coarse_drop.text.split("*NODE PRINT")[0]
+
+    assert job.run == "dropforce"
+    assert job.text == setup + "*NODE PRINT, NSET=FIXED, FREQUENCY=1, TOTALS=ONLY\nRF\n*END STEP\n"
+
+
 def test_drop_deck_writes_the_surface_displacements_to_the_frd_at_every_printed_time(coarse_drop):
     f = round(coarse_drop.output_interval / coarse_drop.time_increment)
 

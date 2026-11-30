@@ -1,9 +1,10 @@
 import pytest
 from broken_variants import over_critical_drop_variant, soft_penalty_drop_variant
 
-from ball_runner import drop_result, run_drop
+from ball_deck import generate_drop_deck
+from ball_runner import drop_result, run_drop, solve_drop
 from benchmark_parameters import BALL, BALL_COARSE
-from runner import GuardError, find_ccx, run_ccx
+from runner import GuardError, find_ccx
 
 CCX = find_ccx()
 
@@ -36,7 +37,7 @@ def test_coarse_drop_keeps_its_energy_and_holds_the_ball_out_of_the_plate(coarse
 
 @needs_ccx
 def test_coarse_drop_reports_its_contact_time_peak_force_and_cost(coarse_drop):
-    # Prototype: about 3.5 ms on the plate and a peak of about 480 N, in about 470 increments.
+    # Prototype: 3.49 ms on the plate and a peak of 479 N, in 470 increments.
     assert 3e-3 < coarse_drop.contact_time < 4e-3
     assert 400 < coarse_drop.peak_force < 560
     assert coarse_drop.increments == pytest.approx(470, abs=5)
@@ -44,18 +45,29 @@ def test_coarse_drop_reports_its_contact_time_peak_force_and_cost(coarse_drop):
 
 
 @needs_ccx
+def test_coarse_contact_time_is_counted_in_increments_not_printed_times(coarse_drop):
+    # Prototype: 208 increments, 3.49 ms. The drop run prints every 4th increment on coarse, and
+    # its printed times put the ball on the plate for 204 increments only.
+    deck = generate_drop_deck(BALL, BALL_COARSE)
+    increments = coarse_drop.contact_time / deck.time_increment
+
+    assert increments == pytest.approx(round(increments), abs=1e-3)
+    assert round(increments) == pytest.approx(208, abs=2)
+
+
+@needs_ccx
 def test_time_increment_well_above_the_critical_one_trips_the_energy_drift_guard(tmp_path):
     deck = over_critical_drop_variant(BALL, BALL_COARSE, factor=2.0)
-    dat = run_ccx(deck, tmp_path, CCX)
+    dat, force_dat = solve_drop(deck, tmp_path, CCX)
 
     with pytest.raises(GuardError, match="energy-drift guard"):
-        drop_result(BALL_COARSE, BALL, deck, dat, wall_time=0.0)
+        drop_result(BALL_COARSE, BALL, deck, dat, force_dat, wall_time=0.0)
 
 
 @needs_ccx
 def test_much_too_soft_penalty_trips_the_penetration_guard(tmp_path):
     deck = soft_penalty_drop_variant(BALL, BALL_COARSE, factor=0.01)
-    dat = run_ccx(deck, tmp_path, CCX)
+    dat, force_dat = solve_drop(deck, tmp_path, CCX)
 
     with pytest.raises(GuardError, match="penetration guard"):
-        drop_result(BALL_COARSE, BALL, deck, dat, wall_time=0.0)
+        drop_result(BALL_COARSE, BALL, deck, dat, force_dat, wall_time=0.0)

@@ -64,10 +64,10 @@ class DropResult:
     rebound_speed: float
     """The ball's mean z-velocity in mm/s once it has left the plate."""
     contact_time: float
-    """In s, from the first to the last printed time with a nonzero contact force."""
+    """In s, from the first to the last increment with a nonzero contact force."""
     hertz_contact_time: float
     peak_force: float
-    """The largest total contact force on the fixed plate in N."""
+    """The largest total contact force on the fixed plate in N over the increments."""
     energy_drift: float
     """The largest |E − E₀| / E₀ over the printed times."""
     penetration: float
@@ -110,8 +110,13 @@ def run_drop(level: BallMeshLevel, params: BallParameters, work_dir: Path, ccx: 
     """Raises CcxError or GuardError."""
     deck = generate_drop_deck(params, level)
     started = time.perf_counter()
-    dat = run_ccx(deck, work_dir / level.name / DROP, ccx)
-    return drop_result(level, params, deck, dat, wall_time=time.perf_counter() - started)
+    dat, force_dat = solve_drop(deck, work_dir / level.name / DROP, ccx)
+    return drop_result(level, params, deck, dat, force_dat, wall_time=time.perf_counter() - started)
+
+
+def solve_drop(deck: DropDeck, job_dir: Path, ccx: Path) -> tuple[Path, Path]:
+    """Solve the drop run and its force job in job_dir; their .dat paths. Raises CcxError."""
+    return run_ccx(deck, job_dir, ccx), run_ccx(deck.force_job, job_dir, ccx)
 
 
 def squeeze_result(
@@ -155,21 +160,28 @@ def squeeze_result(
 
 
 def drop_result(
-    level: BallMeshLevel, params: BallParameters, deck: DropDeck, dat: Path, wall_time: float
+    level: BallMeshLevel,
+    params: BallParameters,
+    deck: DropDeck,
+    dat: Path,
+    force_dat: Path,
+    wall_time: float,
 ) -> DropResult:
-    """The drop-run record of a mesh level from its deck and the .dat ccx wrote.
+    """The drop-run record of a mesh level from its deck, the .dat ccx wrote and the .dat of
+    the force job, which has the plate force at every increment.
 
-    Raises CcxError when the .dat lacks the tables, the ball never touched the plate or had
-    not left it at the end, and GuardError when the energy-drift or the penetration guard
-    trips.
+    Raises CcxError when a .dat lacks the tables, the ball never touched the plate or had not
+    left it at the end, and GuardError when the energy-drift or the penetration guard trips.
     """
     histories = read_printed_histories(dat)
-    forces = histories.get(("total force", FIXED_PLATE), [])
     internal = histories.get(("total internal energy", BALL_ELEMENTS), [])
     velocities = histories.get(("velocities", BALL_NODES), [])
     gaps = histories.get(("relative contact displacement", CONTACT_ELEMENTS), [])
-    if not forces or not (len(forces) == len(internal) == len(velocities) == len(gaps)):
+    if not internal or not (len(internal) == len(velocities) == len(gaps)):
         raise CcxError(f"ccx printed no matching drop-run tables to {dat}")
+    forces = read_printed_histories(force_dat).get(("total force", FIXED_PLATE), [])
+    if not forces:
+        raise CcxError(f"ccx printed no plate force to {force_dat}")
 
     drift = drop_energy_drift(deck, params, velocities, internal, gaps)
     _check_drop_energy_drift(drift, deck)
@@ -185,7 +197,7 @@ def drop_result(
         wall_time=wall_time,
         drop_speed=params.drop_speed,
         rebound_speed=rebound_speed(deck.ball.nodal_masses(), velocities),
-        contact_time=contact_time(times, contact_forces, dat),
+        contact_time=contact_time(times, contact_forces, force_dat),
         hertz_contact_time=deck.hertz_contact_time,
         peak_force=max(contact_forces),
         energy_drift=drift,
@@ -242,7 +254,7 @@ def rebound_speed(masses: dict[int, float], velocities: History) -> float:
 
 
 def contact_time(times: list[float], forces: list[float], dat: Path) -> float:
-    """From the first to the last time with a nonzero contact force, in s.
+    """From the first to the last printed time with a nonzero contact force, in s.
 
     Raises CcxError when the ball never touched the plate or had not left it at the end."""
     touching = [time for time, force in zip(times, forces, strict=True) if force > 0]

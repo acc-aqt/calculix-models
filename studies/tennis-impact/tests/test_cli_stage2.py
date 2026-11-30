@@ -48,7 +48,7 @@ def test_coarse_squeeze_and_drop_write_a_report_with_the_deformation_and_the_reb
     assert squeeze is not None
     assert 5.6 <= float(squeeze.group(1)) <= 7.4
 
-    # Prototype: 6.78 m/s, a COR of 0.961, 3.42 ms on the plate, 469 N, a drift of 0.37 % and
+    # Prototype: 6.78 m/s, a COR of 0.961, 3.49 ms on the plate, 479 N, a drift of 0.37 % and
     # 0.65 mm into the plate against a tolerance of 3.01 mm.
     drop = re.search(
         r"^\| coarse \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| 3\.01 \|$",
@@ -144,6 +144,27 @@ def drop_dat(level, energy_lost=0.0):
     return "\n".join(tables) + "\n"
 
 
+DROP_FORCE_INCREMENT = 0.1e-3
+"""The fake drop run's time increment in s; it prints every 10th increment."""
+
+
+def drop_force_dat():
+    """A .dat as ccx prints it for the drop run's force job: the fixed plate's total force at
+    every increment, nonzero from 0.9 ms to 3.1 ms, between the drop run's printed times, and
+    450 N at its peak."""
+    tables = []
+    for i in range(51):
+        time = i * DROP_FORCE_INCREMENT
+        force = 450.0 - 400.0 * abs(i - 20) / 11 if 9 <= i <= 31 else 0.0
+        tables += [
+            f" total force (fx,fy,fz) for set FIXED and time  {time:.7E}",
+            "",
+            f"        0.000000E+00  0.000000E+00  {force:.6E}",
+            "",
+        ]
+    return "\n".join(tables) + "\n"
+
+
 def fake_stage2_ccx(tmp_path, deformation_at_80_n=6.5, peak_force=120.0, energy_lost=0.0):
     """A ccx that copies each level's squeeze or drop .dat into the job directory, picking it by
     the level's directory name and the job name."""
@@ -154,6 +175,7 @@ def fake_stage2_ccx(tmp_path, deformation_at_80_n=6.5, peak_force=120.0, energy_
             squeeze_dat(deformation_at_80_n, peak_force)
         )
         (source / f"{level.name}-drop.dat").write_text(drop_dat(level, energy_lost))
+        (source / f"{level.name}-dropforce.dat").write_text(drop_force_dat())
     level = '$(basename "$(dirname "$PWD")")'
     return fake_ccx(tmp_path, f"cp {source}/{level}-$2.dat $2.dat; echo ' Job finished'")
 
@@ -165,9 +187,10 @@ def test_all_three_levels_inside_the_band_pass_with_exit_code_0(tmp_path, capsys
     text = report.read_text()
     for name in ("coarse", "medium", "fine"):
         assert re.search(rf"^\| {name} \| 6\.50 \| 5\.6–7\.4 \| yes \|$", text, re.MULTILINE)
-        # The rigid ball leaves at 6.9 m/s after 2 ms on the plate, at most 450 N and 0.6 mm in.
+        # The rigid ball leaves at 6.9 m/s after 2.2 ms on the plate, at most 450 N and 0.6 mm
+        # in: the contact time is counted in the force job's increments.
         assert re.search(
-            rf"^\| {name} \| 6\.90 \| 0\.979 \| 2\.00 \| 450 \| 0\.00 \| 0\.60 \| \S+ \|$",
+            rf"^\| {name} \| 6\.90 \| 0\.979 \| 2\.20 \| 450 \| 0\.00 \| 0\.60 \| \S+ \|$",
             text,
             re.MULTILINE,
         )
