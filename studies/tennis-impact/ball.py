@@ -51,7 +51,8 @@ class Ball:
     elements: dict[int, tuple[int, ...]]
     """The eight nodes of each C3D8 element, in ccx's order."""
     node_sets: dict[str, tuple[int, ...]]
-    """BALL_NODES, BALL_SURFACE_NODES, POLE and TOP_POLE; BALL_ELEMENTS is an element set."""
+    """BALL_NODES, BALL_SURFACE_NODES, POLE and TOP_POLE. Every element is in the element set
+    BALL_ELEMENTS."""
     surface: tuple[tuple[int, str], ...]
     """(element id, face label) of every face on the sphere: the BALL_SURFACE."""
     density: float
@@ -124,7 +125,6 @@ def generate_ball(
         nodes=mesh.nodes,
         elements=elements,
         node_sets={
-            BALL_ELEMENTS: tuple(elements),
             BALL_NODES: tuple(mesh.nodes),
             BALL_SURFACE_NODES: tuple(on_sphere),
             POLE: (mesh.ids[_key((0.0, 0.0, -radius))],),
@@ -212,6 +212,102 @@ def _volume(points: np.ndarray) -> float:
                 derivatives[c, d] = s[d] * others[0] * others[1] / 8
         volume += np.linalg.det(points.T @ derivatives)
     return volume
+
+
+@dataclass(frozen=True)
+class Rubber:
+    """The ball's compressible Neo-Hooke rubber, U = C10·(Ī₁ − 3) + (J − 1)²/D1, with the small-
+    strain moduli G = 2·C10 and K = 2/D1 of an elastic E and ν."""
+
+    youngs_modulus: float
+    poisson_ratio: float
+    density: float
+
+    @property
+    def shear_modulus(self) -> float:
+        return self.youngs_modulus / (2 * (1 + self.poisson_ratio))
+
+    @property
+    def bulk_modulus(self) -> float:
+        return self.youngs_modulus / (3 * (1 - 2 * self.poisson_ratio))
+
+    @property
+    def wave_speed(self) -> float:
+        """The dilatational wave speed √((K + 4G/3)/ρ) in mm/s, the fastest in the rubber."""
+        return math.sqrt((self.bulk_modulus + 4 * self.shear_modulus / 3) / self.density)
+
+
+def rubber(params: BallParameters, ball: Ball) -> Rubber:
+    """The rubber calibrated by hertz_modulus to target_deformation under target_force."""
+    modulus = hertz_modulus(
+        params.radius, params.poisson_ratio, params.target_force, params.target_deformation
+    )
+    return Rubber(modulus, params.poisson_ratio, ball.density)
+
+
+def ball_cards(ball: Ball, material: Rubber, number: str = ".12e") -> list[str]:
+    """The ball's nodes, C3D8 elements, sets, contact surface, rubber and section as deck lines.
+    `number` is the float format: ccx reads at most 20 characters per number."""
+    lines = ["*NODE"]
+    lines += [
+        f"{n}, {x:{number}}, {y:{number}}, {z:{number}}" for n, (x, y, z) in ball.nodes.items()
+    ]
+    lines.append(f"*ELEMENT, TYPE=C3D8, ELSET={BALL_ELEMENTS}")
+    lines += [f"{eid}, " + ", ".join(map(str, nodes)) for eid, nodes in ball.elements.items()]
+    for name, ids in ball.node_sets.items():
+        lines.append(f"*NSET, NSET={name}")
+        lines += [", ".join(map(str, ids[i : i + 16])) for i in range(0, len(ids), 16)]
+    lines.append(f"*SURFACE, NAME={BALL_SURFACE}")
+    lines += [f"{eid}, {label}" for eid, label in ball.surface]
+    lines += [
+        "*MATERIAL, NAME=RUBBER",
+        "*HYPERELASTIC, NEO HOOKE",
+        f"{material.shear_modulus / 2:{number}}, {2 / material.bulk_modulus:{number}}",
+        "*DENSITY",
+        f"{material.density:{number}}",
+        f"*SOLID SECTION, ELSET={BALL_ELEMENTS}, MATERIAL=RUBBER",
+    ]
+    return lines
+
+
+def element_time_increment(ball: Ball, material: Rubber) -> float:
+    """The smallest L_e / c over the ball's elements, c the dilatational wave speed and L_e the
+    element's volume over its largest face: its edge on a cube, its smallest height on a flat
+    brick."""
+    return min(_characteristic_length(ball._points(eid)) for eid in ball.elements) / (
+        material.wave_speed
+    )
+
+
+def penalty_stiffness(params: BallParameters, ball: Ball, material: Rubber) -> float:
+    """K in N/mm³ of the linear pressure-overclosure contact: penalty_factor × E / h, h the mean
+    edge of the ball's surface faces. ccx's manual advises 5 to 50 times E (per unit length);
+    dividing by h makes the contact spring of a node, K times its area, about penalty_factor ×
+    E × h, the same order as the stiffness of the element under it on every mesh level."""
+    edges = [
+        math.dist(ball.nodes[a], ball.nodes[b])
+        for face in ball.surface_faces()
+        for a, b in zip(face, face[1:] + face[:1], strict=True)
+    ]
+    return params.penalty_factor * material.youngs_modulus / (sum(edges) / len(edges))
+
+
+def contact_time_increment(
+    masses: dict[int, float], areas: dict[int, float], penalty: float
+) -> float:
+    """The smallest 2/ω over the slave nodes of a penalty contact against a fixed master: ccx's
+    contact spring k = K × the node's area (its §6.9.7), with ω = √(k / m₁) and m₁ half the
+    node's mass, as ccx takes it. Stage 3 passes the string nodes the same way."""
+    return min(2 * math.sqrt(masses[n] / 2 / (penalty * areas[n])) for n in areas)
+
+
+def _characteristic_length(points: np.ndarray) -> float:
+    faces = ((0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0))
+    largest = max(
+        np.linalg.norm(np.cross(points[c] - points[a], points[d] - points[b])) / 2
+        for a, b, c, d in faces
+    )
+    return _volume(points) / largest
 
 
 def hertz_modulus(radius: float, poisson_ratio: float, force: float, deformation: float) -> float:

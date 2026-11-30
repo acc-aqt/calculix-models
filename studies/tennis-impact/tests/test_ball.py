@@ -3,7 +3,7 @@ import math
 import numpy as np
 import pytest
 
-from ball import BALL_ELEMENTS, BALL_SURFACE_NODES, POLE, TOP_POLE, generate_ball, hertz_modulus
+from ball import BALL_SURFACE_NODES, POLE, TOP_POLE, generate_ball, hertz_modulus
 from benchmark_parameters import BALL, BALL_COARSE, BALL_MESH_LEVELS
 
 SPHERE_VOLUME = 4 / 3 * math.pi * 33.5**3
@@ -68,7 +68,6 @@ def test_hertz_modulus_puts_the_closed_form_squeeze_force_at_the_target():
 
 
 def test_ball_is_eight_node_bricks_all_with_positive_jacobians_at_every_corner(ball):
-    assert set(ball.node_sets[BALL_ELEMENTS]) == set(ball.elements)
     for eid, connectivity in ball.elements.items():
         assert len(set(connectivity)) == 8
         assert min(corner_jacobians(element_points(ball, eid))) > 0
