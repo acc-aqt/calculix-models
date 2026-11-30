@@ -49,3 +49,17 @@ def test_readme_links_the_adr_the_report_the_parent_issue_and_the_figures():
     assert any(t.startswith("figures/") and t.endswith(".png") for t in local)
     assert "https://github.com/acc-aqt/calculix-models/issues/39" in targets
     assert [t for t in local if not (BENCHMARK / t).exists()] == []
+
+
+def test_figures_page_shows_both_stages_at_every_level_and_every_image_exists():
+    text = (BENCHMARK / "FIGURES.md").read_text()
+    images = re.findall(r"!\[[^\]]*\]\(([^)]+)\)", text)
+
+    assert "## Stage 1: string bed" in text
+    assert "## Stage 2: ball" in text
+    assert {
+        f"figures/fig{number}-{name}-{level}.png"
+        for number, name in ((7, "ball"), (8, "squeeze"), (9, "drop"))
+        for level in ("coarse", "medium", "fine")
+    } <= set(images)
+    assert [image for image in images if not (BENCHMARK / image).is_file()] == []
