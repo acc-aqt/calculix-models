@@ -16,9 +16,19 @@ straight-sided C3D10 mesh used here is about 4 % softer than the curved one
 ([Mesh](#mesh)), so the close agreement at the end is partly a balance of errors in opposite
 directions ([Comparison](#comparison-with-out-73)).
 
-The study was built in two parts, [#59](https://github.com/acc-aqt/calculix-models/issues/59)
-(mesh and faces) and [#60](https://github.com/acc-aqt/calculix-models/issues/60) (squeeze and
-comparison), from the spec [#52](https://github.com/acc-aqt/calculix-models/issues/52). Why it
+**Quarter model and mesh convergence.** Cut to a quarter with `cad_mesh`'s cut planes, as
+`out-73` is, the same size-2 mesh gives 4.9587 N (+2.4 % from `out-73`); the whole cap ends 1.3 % below it
+and stays within about 2 % of it along the curve, so the symmetry planes hold through the
+stick-slip. The quarter is cheap
+enough to refine: at size 1 the force drops 1.7 % to 4.8746 N, **+0.6 %** from `out-73`. The
+size-2 tetrahedra are about 2 % stiff, the force converges towards `out-73` from above, and the
+STEP route reproduces the hand-scripted model on a refined mesh
+([Quarter model](#quarter-model)).
+
+The study was built in three parts, [#59](https://github.com/acc-aqt/calculix-models/issues/59)
+(mesh and faces), [#60](https://github.com/acc-aqt/calculix-models/issues/60) (squeeze and
+comparison) and [#69](https://github.com/acc-aqt/calculix-models/issues/69) (quarter model and
+mesh convergence), from the spec [#52](https://github.com/acc-aqt/calculix-models/issues/52). Why it
 uses C3D10 from `cad_mesh` instead of C3D20R, straight-sided elements, the whole cap on soft
 springs and no Python harness is recorded in
 [ADR 0006](../../docs/adr/0006-lens-cap-step-route-modelling-choices.md).
@@ -61,7 +71,8 @@ Node ids, elements and all face sets are the same as in the curved mesh. The pri
 pressure test at size 2 ([#67](https://github.com/acc-aqt/calculix-models/issues/67)) the
 straight-sided mesh deflected about 4 % more than the curved one (0.309 against 0.296 mm
 linear, 0.622 against 0.608 mm with `NLGEOM`), while straight sizes 3 and 2 agreed within 1 %.
-Which of the two is nearer the converged answer is not settled; there is no size-1 reference.
+In the squeeze the difference is gone at size 1: the curved quarter at size 1 is within 0.6 % of
+the straight-sided one along the whole curve ([Quarter model](#quarter-model)).
 
 ### Choosing the element size
 
@@ -178,9 +189,84 @@ pad (`frd_query_set`).
   floor centre moves 0.8 mm in y, held only by friction and the soft springs. In `out-73` the
   symmetry planes forbid this. The drift is small next to the 10 mm squeeze.
 
-A mesh-converged answer would need size 1 or a locally refined wall (two or more elements
-through the thickness), which `cad_mesh` cannot do yet (refinement per named face is the next
-step in #52).
+A mesh-converged answer needs a finer mesh. Size 1 on the whole cap takes one to two hours, so
+the refinement is done on the quarter below.
+
+## Quarter model
+
+`cad_mesh` can cut the part before meshing (`cut_planes`, added in
+[#68](https://github.com/acc-aqt/calculix-models/issues/68)), so the STEP route can build the
+same quarter as `out-73` without a CAD edit or a mesh script. The quarter (in `quarter/`) is the
+squeeze above on x ≥ 0, y ≥ 0:
+
+- **Mesh:** `cad_mesh` with `cut_planes` (0, 0, 0) normal (−1, 0, 0) and (0, 0, 0) normal
+  (0, −1, 0): each plane keeps the side its normal points away from. At size 2, straight-sided:
+  9657 nodes, 4763 C3D10; at size 1: 46648 nodes, 26299 C3D10. No Gmsh warnings, and
+  `mesh_check` passes both (volume 4391.4 and 4417.9 mm³, against the exact quarter 4423.4 mm³:
+  −0.72 % and −0.12 %).
+- **Faces by name:** the cut renumbers the faces (`quarter/cad_mesh.json`). The cut faces are
+  the two rows with `"cut": true`: **F3**, the plane with normal (−1, 0, 0) at x = 0, and **F2**,
+  normal (0, −1, 0) at y = 0. The outer wall is **F11**, the cylinder of radius 38.5; the floor's
+  outside is F1, the plane z = 0 with normal −z.
+- **Symmetry:** `N_F3` fixed in x and `N_F2` fixed in y, as `out-73`'s `Nsymx` and `Nsymy`.
+- **Support:** one soft 0.01 N/mm z spring at the floor centre, as in `out-73`. The cut puts a
+  node exactly on the axis: node 1 of `N_F1`, at (0, 0, 0), at both sizes.
+- **Pad:** half a finger pad (y from 0 to 12 mm) at +x, 48 C3D8 from `quarter/pad.fbd` through
+  `cgx_run_batch`, the shape, friction and travel of the whole-cap pads. Contact pair `S_F11`
+  against the pad's curved face `Spad`. Its reaction is half a finger, so `force_curve.py`
+  doubles it, as `force_deflection.py` does for `out-73`.
+
+Size 2 solves in 97 s on 3 threads (22 increments, 138 iterations), size 1 in 17 min on 4
+threads (22 increments, 165 iterations). Both follow `out-73`'s increments, so the curves compare
+point by point (`quarter/results/`):
+
+| Squeeze (mm) | Quarter size 2 (N) | Quarter size 1 (N) | Whole cap size 2 (N) | out-73 (N) |
+|---|---|---|---|---|
+| 1.06 | 0.3878 | 0.3800 | 0.3886 | 0.3758 |
+| 3.08 | 1.2605 | 1.2327 | 1.2658 | 1.1951 |
+| 5.10 | 2.3055 | 2.2470 | 2.2933 | 2.1488 |
+| 7.12 | 3.3524 | 3.2722 | 3.3282 | 3.2624 |
+| 9.14 | 4.3682 | 4.2986 | 4.3254 | 4.3636 |
+| 10.00 | 4.9587 | 4.8746 | 4.8925 | 4.8440 |
+
+At 10 mm the quarter at size 2 is +2.4 % from `out-73`, the whole cap is −1.3 % from the quarter,
+size 1 is −1.7 % from size 2, and the quarter at size 1 is +0.6 % from `out-73`. The curved
+size 1 is −0.4 % from straight, and the curved quarter at size 1 is +0.2 % from `out-73`.
+
+**Why the quarter and the whole cap agree, and what the refinement shows.**
+
+- **Symmetry holds.** On the same size-2 mesh the whole cap and the quarter stay within −2.2 %
+  and +1.2 % of each other along the whole curve, through every stick and slip; at the end the
+  whole cap is 1.3 % softer. The floor centre drops 5.54 mm in the quarter, 5.52 mm in `out-73`
+  and 5.71 mm in the whole cap, which also drifts 0.8 mm in y on its springs. The largest
+  displacement, at the rim on the y axis, is 10.86 mm in the quarter and 10.80 mm in `out-73`.
+  The whole cap's 13.0 mm is larger: it drifts and its floor drops further, and it may also
+  tilt on its springs (its `.frd` was not kept, so the rest is not traced). The whole cap's
+  extra freedom costs about 1 % of finger force.
+- **Size 2 is about 2 % stiff.** From size 2 to size 1 the force drops by 1.3 to 3.4 % at every
+  point of the curve from 0.3 mm on, 1.7 % at the end. With about one C3D10 through the 2 mm
+  wall, size 2 is too stiff in bending, as #60 suspected; size 1 halves the element size across
+  the wall.
+- **The gap to `out-73` closes.** The quarter at size 1 is +0.6 % from `out-73` at the end and
+  between −1.7 % and +4.6 % along the curve, against −1.8 % to +7.3 % at size 2. The rest of the
+  swing is the stick-slip steps, which fall at slightly different squeezes in the two meshes.
+- **Straight against curved.** The curved quarter at size 2 does not solve: Gmsh flags 6
+  elements with a negative Jacobian and `ccx` stops at the first increment (nonpositive jacobian
+  in element 4263). At size 1 Gmsh flags 19, but `ccx` accepts them and the squeeze runs through
+  in 16 min (22 increments, 164 iterations) to 4.8553 N: curved size 1 is −0.4 % from straight,
+  and between −0.6 % and −0.1 % of it from 0.6 mm on. So the curved quarter at size 1 is +0.2 %
+  from `out-73`. The 4 % that straight sides cost at size 2 in the wall pressure test of #67
+  shrinks to under 1 % at size 1, and straight-sided C3D10 stays the right default for this
+  part.
+
+The peak von Mises stress is not converged: 1.15 MPa at size 2 (on the inner floor fillet under
+the pad, `frd_query_set`), 1.29 MPa at size 1 and 1.45 MPa in `out-73`. The force is the study's
+measure; the peak sits on fillets that each mesh resolves differently.
+
+![The quarter squeezed, coloured by von Mises stress](figures/fig8-quarter-mises.png)
+
+*The quarter at size 2 at the end of the squeeze, true scale, von Mises stress in MPa
+([FIGURES.md](FIGURES.md), figure 8).*
 
 ## Tool calls
 
@@ -239,6 +325,32 @@ and (0, 20, 0) with a few lines of Python; the MCP has no "nearest node in a set
 
 The job's `squeeze.dat` is committed as `results/squeeze.dat`; the force curve comes from it.
 
+**Quarter model** ([#69](https://github.com/acc-aqt/calculix-models/issues/69)). The runs were
+made in a scratch folder inside the models folder and the files copied to `quarter/`.
+
+18. `cad_mesh` with `step_path` `slip-on-cap-73_0.step`, `size` 2 and 1, `straight_sided` true,
+    `cut_planes` `[{"point": [0, 0, 0], "normal": [-1, 0, 0]}, {"point": [0, 0, 0], "normal":
+    [0, -1, 0]}]`, to `cap-s2.inp` and `cap-s1.inp`: the quarter meshes and the face table in
+    `quarter/cad_mesh.json`. The same calls without `straight_sided` gave the curved meshes of
+    the cross-check (`cap-s2-curved.inp` is not committed: `ccx` rejects it).
+19. `mesh_check` on `mesh-check-s2.inp` and `mesh-check-s1.inp`: verdict OK, as above.
+20. `cgx_run_batch` with `script_path` `pad.fbd`: half a pad as 48 C3D8 bricks, nodes from
+    100001 and elements from 50001 (clear of both meshes). Its `all.msh` was copied to
+    `pad-cgx.inp`, and `inp_edit` with `set_param` `NSET=Npad` on `*NODE` and `ELSET=Epad` on
+    `*ELEMENT` wrote `pad.inp`.
+21. `mesh_select` on `pad.inp`, `normal` (−1, 0, 0) within 60°, saved as surface `Spad` in
+    `pad.sur`: the pad's curved face, 48 faces.
+22. `inp_edit` on `mesh-check-s2.inp` to `squeeze-s2.inp`: `insert_after` the `*SOLID SECTION`
+    card with the pad, the spring on node 1, the contact cards and the `*BOUNDARY` on `N_F3`
+    (x), `N_F2` (y) and the pad nodes; `append_step` with the squeeze step. Then `inp_edit`
+    `set_param` `INPUT=cap-s1.inp` on the first `*INCLUDE` to `squeeze-s1.inp`. The first
+    comment lines were edited by hand.
+23. `mesh_check` on `squeeze-s2.inp`: verdict OK, two parts joined by `*RIGID BODY` and
+    `*CONTACT PAIR`.
+24. `ccx_solve` on each deck, `ccx_job_status` with `wait_s` 30 to 50, then `frd_summary` and
+    `frd_query_set` on `+C3D10` for the peaks. The jobs' `.dat` files are committed in
+    `quarter/results/`.
+
 ## Tests
 
 `tests/test_squeeze.py` solves the committed deck with `ccx` (about ten minutes), or reads
@@ -251,6 +363,16 @@ The job's `squeeze.dat` is committed as `results/squeeze.dat`; the force curve c
   comparison section. A gap above 5 % is reported and explained, not a test failure
   (spec #52).
 
+`tests/test_quarter.py` does the same for the quarter's three runs (`ccx` takes about two minutes
+for size 2 and twenty for each size-1 run, or it reads `quarter/results/`) and checks that:
+
+- every quarter run reaches the full 10 mm squeeze;
+- this README states the quarter's force per finger at size 2, its gap to `out-73` and the
+  whole cap's gap to it, and explains them;
+- this README states the size-1 force, how far it moved from size 2 and its gap to `out-73`;
+- this README states the curved size-1 force, how far it is from the straight one and its gap to
+  `out-73`.
+
 From this folder:
 
 ```sh
@@ -258,11 +380,15 @@ micromamba run -p "$HOME/micromamba/envs/calculix-bench" pytest -s
 micromamba run -p "$HOME/micromamba/envs/calculix-bench" ruff check
 ```
 
+The environment has `ccx`, so this re-solves every deck (about half an hour). To read the
+committed results instead, point `CCX` at a missing file: `CCX=none pytest -s`.
+
 ## Figures
 
 The images are rendered with a local cgx 2.24 build (the MCP's cgx is headless) from the scripts
 in `cgx/`: from this folder, `DISPLAY=:0 cgx -b cgx/fig1-mesh.fbd` writes `hcpy_1.png`, moved to
-`figures/`. The result figures read `results/squeeze.frd`, a copy of the job's `.frd`. See
+`figures/`. The result figures read `results/squeeze.frd`, a copy of the job's `.frd`. The
+quarter's figures 7 and 8 are run from `quarter/` and read `quarter/results/squeeze-s2.frd`. See
 [FIGURES.md](FIGURES.md).
 
 ## Files
@@ -277,5 +403,12 @@ in `cgx/`: from this folder, `DISPLAY=:0 cgx -b cgx/fig1-mesh.fbd` writes `hcpy_
 - `squeeze.inp`: the squeeze deck.
 - `results/squeeze.dat`: the solved run's node prints (pad forces and displacements).
 - `reference/out-73-squeeze.dat`: the same prints from `lens-cap-design/fea/out-73`.
-- `force_curve.py`: the force-curve reader; `tests/`: the comparison.
+- `quarter/`: the quarter model. `cap-s2.inp`, `cap-s1.inp`: the cut `cad_mesh` includes at sizes
+  2 and 1; `cad_mesh.json`: the calls and the face table; `mesh-check-s<n>.inp`: the meshes with
+  the TPU 95A section; `pad.fbd`, `pad.inp`, `pad.sur`: the half pad; `squeeze-s2.inp`,
+  `squeeze-s1.inp`: the squeeze decks; `results/`: their `.dat` files. `cap-s1-curved.inp`,
+  `mesh-check-s1-curved.inp`, `squeeze-s1-curved.inp` and `results/squeeze-s1-curved.dat`: the
+  curved size-1 cross-check.
+- `force_curve.py`: the force-curve reader; `ccx_run.py`: solves a deck for the tests;
+  `tests/`: the comparisons.
 - `cgx/`, `figures/`, `FIGURES.md`: the images.
