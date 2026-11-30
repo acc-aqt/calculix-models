@@ -47,13 +47,17 @@ about 0.25 % of the ball's peak contact pressure at 80 N, as ccx's manual advise
 OUTPUT_FRAMES = 200
 """About how many times the squeeze run prints its results, the force-deformation curve's
 points. ccx 2.24 keeps one output frequency for every *NODE PRINT and *NODE FILE card, so the
-.frd holds only the ball's surface nodes: every node of the fine ball at every frame would be
-about 150 MB."""
+.frd holds only the ball's surface nodes and the plates: every node of the fine ball at every
+frame would be about 150 MB."""
+WRITTEN_NODES = "FRDNODES"
+"""The nodes the squeeze run writes to the .frd: the ball's surface and both plates, so the
+figures show the pushing plate where it has moved to."""
 DROP_GAP = 1.0
 """How far in mm the ball's pole starts above the fixed plate: 0.14 ms of flight."""
 DROP_OUTPUT_FRAMES = 100
 """About how many times the drop run prints its results. The kinetic energy needs the velocity
-of every ball node at every frame, about 50 MB of .dat on the fine ball."""
+of every ball node at every frame, about 50 MB of .dat on the fine ball. The .frd holds only the
+ball's surface nodes, for the figures, as in the squeeze run."""
 
 _NUMBER = ".12e"
 """ccx reads at most 20 characters per number and silently cuts a longer one."""
@@ -138,12 +142,14 @@ def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> Squee
         f"{PUSHING_PLATE}, 1, 2",
         f"*AMPLITUDE, NAME={RAMP}",
         f"0.0, 0.0, {step_time:{_NUMBER}}, 1.0",
+        f"*NSET, NSET={WRITTEN_NODES}",
+        f"{BALL_SURFACE_NODES}, {FIXED_PLATE}, {PUSHING_PLATE}",
         f"*STEP, NLGEOM, INC={increments + 100}",
         "*DYNAMIC, EXPLICIT, DIRECT",
         f"{model.time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
         f"*BOUNDARY, AMPLITUDE={RAMP}",
         f"{PUSHING_PLATE}, 3, 3, {-travel:{_NUMBER}}",
-        f"*NODE FILE, NSET={BALL_SURFACE_NODES}, FREQUENCY={frequency}",
+        f"*NODE FILE, NSET={WRITTEN_NODES}, FREQUENCY={frequency}",
         "U",
         f"*NODE PRINT, NSET={FIXED_PLATE}, FREQUENCY={frequency}",
         "RF",
@@ -199,6 +205,8 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
         "CDIS",
         f"*NODE PRINT, NSET={BALL_NODES}, FREQUENCY={frequency}",
         "V",
+        f"*NODE FILE, NSET={BALL_SURFACE_NODES}, FREQUENCY={frequency}",
+        "U",
         "*END STEP",
     ]
     return DropDeck(

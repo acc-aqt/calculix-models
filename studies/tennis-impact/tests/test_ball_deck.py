@@ -47,6 +47,15 @@ def test_pushing_plate_closes_by_1_5_times_the_target_over_10_squeeze_periods(co
     assert f"PUSHER, 3, 3, {-9.75:.12e}" in coarse_deck.text
 
 
+def test_squeeze_deck_writes_the_ball_surface_and_both_plates_to_the_frd(coarse_deck):
+    text = coarse_deck.text
+    (written,) = re.findall(r"^\*NODE FILE, NSET=(\w+), FREQUENCY=\d+\nU$", text, re.MULTILINE)
+
+    # The pushing plate moves, so the squeeze figure needs its displacement too.
+    members = re.search(rf"^\*NSET, NSET={written}\n(.+)$", text, re.MULTILINE).group(1)
+    assert {name.strip() for name in members.split(",")} == {"BALLSURF", "FIXED", "PUSHER"}
+
+
 def test_contact_limit_takes_the_surface_nodes_masses_lumped_by_diagonal_scaling(coarse_deck):
     # Prototype: diagonal scaling (HRZ) leaves the coarse ball's surface nodes lighter than an
     # even eighth of each element would, 34.53 µs against 37.84 µs, while every level's nodal
@@ -115,6 +124,14 @@ def test_drop_deck_prints_what_the_guards_need_about_100_times(coarse_drop):
     assert f"*EL PRINT, ELSET=BALL, FREQUENCY={f}, TOTALS=ONLY\nELSE\n" in text
     assert f"*CONTACT PRINT, FREQUENCY={f}\nCDIS\n" in text
     assert f"*NODE PRINT, NSET=BALLN, FREQUENCY={f}\nV\n" in text
+
+
+def test_drop_deck_writes_the_surface_displacements_to_the_frd_at_every_printed_time(coarse_drop):
+    f = round(coarse_drop.output_interval / coarse_drop.time_increment)
+
+    # Only the ball's surface, about 4 MB on the fine ball: the figures need the squashed sphere,
+    # and every node at every frame would be about 37 MB.
+    assert f"*NODE FILE, NSET=BALLSURF, FREQUENCY={f}\nU\n" in coarse_drop.text
 
 
 def test_drop_deck_shares_the_squeeze_deck_s_ball_and_time_increment(coarse_deck, coarse_drop):
