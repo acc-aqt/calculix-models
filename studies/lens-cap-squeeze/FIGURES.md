@@ -1,8 +1,10 @@
 # Lens cap squeeze: figures
 
-Rendered by hand with a local cgx 2.24 from the scripts in `cgx/` (one per figure), run from the
-study folder. Figures 1–3 read `cap.inp`, figure 4 `squeeze.inp`, and figures 5 and 6
-`results/squeeze.frd`, the solved run's result file (not committed: about 300 MB).
+Rendered by hand with a local cgx 2.24 from the scripts in `cgx/` (one per figure). Figures 1–6
+are run from the study folder: figures 1–3 read `cap.inp`, figure 4 `squeeze.inp`, and figures 5
+and 6 `results/squeeze.frd`, the solved run's result file (not committed: about 300 MB). Figures
+7 and 8, of the quarter model, are run from `quarter/` (`cgx -b ../cgx/fig7-quarter-setup.fbd`)
+and read `squeeze-s2.inp` and `results/squeeze-s2.frd` (not committed: about 80 MB).
 
 ## Figure 1. Mesh
 
@@ -52,3 +54,22 @@ where the wall also leans out and down as the floor drops. Script: `cgx/fig5-def
 The same state coloured by von Mises stress in MPa. The highest value, 1.08 MPa, is on the outer
 wall under the pads; the wall bends most there and at the bulges along y. The pads are rigid and
 carry no stress. Script: `cgx/fig6-mises.fbd`.
+
+## Figure 7. The quarter model
+
+![Figure 7: the quarter cap with its cut faces in red and blue, the half pad in magenta](figures/fig7-quarter-setup.png)
+
+The quarter squeeze deck before the solve, size 2, seen from inside the cap: the cut face `S_F3`
+at x = 0 in red (fixed in x) and the cut face `S_F2` at y = 0 in blue (fixed in y), the half pad
+at +x in magenta, and the floor-centre spring node 1 of `N_F1` at (0, 0, 0) as a black square
+where the two cut faces meet. The outer wall `S_F11`, the contact surface, faces away from the
+viewer. Script: `cgx/fig7-quarter-setup.fbd`.
+
+## Figure 8. The quarter, von Mises stress
+
+![Figure 8: the squeezed quarter coloured by von Mises stress](figures/fig8-quarter-mises.png)
+
+The quarter at size 2 at the end of the squeeze, the pad 5.05 mm in, true scale, coloured by von
+Mises stress in MPa, from the same view. The wall folds in under the pad and leans out towards
+the y axis, and the floor bends down; the highest value, 1.15 MPa, is on the inner floor fillet
+under the pad. Script: `cgx/fig8-quarter-mises.fbd`.
