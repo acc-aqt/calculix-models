@@ -1,4 +1,5 @@
-"""The stage-1 string bed in one place. Units: N, mm, s, tonne (t), MPa; densities in t/mm³.
+"""The stage-1 string bed and the stage-2 ball in one place. Units: N, mm, s, tonne (t), MPa;
+densities in t/mm³.
 
 Override a value with dataclasses.replace, e.g.
     replace(STRING_BED, pre_tension=220.0)
@@ -120,3 +121,72 @@ MESH_LEVELS = (COARSE, MEDIUM, FINE)
 FINE_REFERENCE = MeshLevel("fine reference", segments_per_bay=8)
 """The discretisation of the fine reference frequency: twice the fine level's, for the
 tension-net reference only, never solved with ccx."""
+
+
+@dataclass(frozen=True)
+class BallParameters:
+    """The stage-2 ball: a full solid sphere of compressible Neo-Hooke rubber, its modulus
+    calibrated to the ITF forward deformation."""
+
+    diameter: float
+    mass: float
+    """In t; the density is set so the meshed ball carries exactly this mass."""
+    poisson_ratio: float
+    target_force: float
+    """The ITF forward-deformation load in N, 8.165 kg."""
+    target_deformation: float
+    """The deformation in mm the modulus is calibrated to under target_force: the middle of
+    the ITF band."""
+    deformation_band: tuple[float, float]
+    """The ITF forward-deformation band in mm; the stage-2 verdict."""
+    drop_speed: float
+    """The ITF drop's impact speed in mm/s, from 254 cm."""
+    safety_factor: float
+    """Δt = safety factor × the critical time increment."""
+    penalty_factor: float
+    """The contact penalty K = penalty factor × E / h in N/mm³, h the mean edge of the ball's
+    surface faces."""
+    squeeze_periods: float
+    """How many squeeze periods the pushing plate takes to close by squeeze_depth."""
+    squeeze_depth: float
+    """How far the pushing plate moves, as a multiple of target_deformation: far enough to pass
+    target_force."""
+
+    @property
+    def radius(self) -> float:
+        return self.diameter / 2
+
+
+BALL = BallParameters(
+    diameter=67.0,
+    mass=57.7e-6,
+    poisson_ratio=0.45,
+    target_force=80.0,
+    target_deformation=6.5,
+    deformation_band=(5.6, 7.4),
+    drop_speed=7050.0,
+    safety_factor=0.5,
+    penalty_factor=10.0,
+    squeeze_periods=10.0,
+    squeeze_depth=1.5,
+)
+
+
+@dataclass(frozen=True)
+class BallMeshLevel:
+    """How many elements run along the edge of the ball's inner cube; the six outer blocks get
+    half as many layers through their thickness."""
+
+    name: str
+    cube_elements: int
+
+    @property
+    def layers(self) -> int:
+        return max(1, self.cube_elements // 2)
+
+
+BALL_COARSE = BallMeshLevel("coarse", cube_elements=4)
+BALL_MEDIUM = BallMeshLevel("medium", cube_elements=8)
+BALL_FINE = BallMeshLevel("fine", cube_elements=12)
+
+BALL_MESH_LEVELS = (BALL_COARSE, BALL_MEDIUM, BALL_FINE)
