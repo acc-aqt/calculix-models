@@ -1,0 +1,11 @@
+read ../cap.inp inp
+seta spring n 4001
+rot y
+rot d 70
+frame
+zoom 1.1
+plot e all
+plus f S_F1 m
+plus n spring b 20
+hcpy png
+quit
