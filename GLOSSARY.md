@@ -4,6 +4,20 @@ CalculiX models, set up and inspected through the `calculix-mcp-rs` MCP server, 
 
 ## Shared
 
+### Repository
+
+**Tier**:
+One of the two top-level folders a model lives in, `benchmarks/` or `studies/`, chosen by whether the model has a known answer. Each tier has its own table in the root README.
+_Avoid_: Category, group, level
+
+**Benchmark**:
+A model in `benchmarks/` with a known answer, from closed-form theory or a published reference value, that passes or fails against its targets on the fine mesh level.
+_Avoid_: Test case, validation case, study
+
+**Study**:
+A model in `studies/` built around an engineering question rather than a known answer, verified or validated wherever a part of it can be. A study may be built in stages, each with its own verdict, such as the tennis-impact study's stage 1 against the tension-net reference.
+_Avoid_: Benchmark, project, experiment
+
 ### Model
 
 **Root face**:

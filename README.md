@@ -33,7 +33,7 @@ is a solid section, and the report explains the gap.
 
 My own models, built around an engineering question, verified or validated where possible.
 
-| Study | Physics | Stage and status | Details |
+| Study | Physics | Stage and verdict | Details |
 |---|---|---|---|
 | Tennis impact | Explicit dynamics of a pre-tensioned racket string bed, later hit by a ball | Stage 1 of 4, the string bed: verified against a tension-net reference, PASS | [README](studies/tennis-impact/README.md), [report](studies/tennis-impact/REPORT.md) |
 
