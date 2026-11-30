@@ -15,6 +15,10 @@ OUT_73_DAT = STUDY / "reference" / "out-73-squeeze.dat"
 OUT_73_END_FORCE = 4.8440
 """N per finger at 10 mm squeeze, the last row of out-73/force_deflection.csv."""
 THRESHOLD = 0.05
+PLUS_PAD = "Nfingp"
+"""Node set of the +x pad's reference node in squeeze.inp."""
+MINUS_PAD = "Nfingm"
+"""Node set of the -x pad's reference node in squeeze.inp."""
 
 
 def find_ccx() -> Path | None:
@@ -48,7 +52,7 @@ def step_route_dat(tmp_path_factory) -> Path:
 
 @pytest.fixture(scope="module")
 def end_force_gap(step_route_dat) -> float:
-    squeeze, force = read_curve(step_route_dat, "Nfingp")[-1]
+    squeeze, force = read_curve(step_route_dat, PLUS_PAD)[-1]
     gap = force / OUT_73_END_FORCE - 1
     print(
         f"\nSTEP route {force:.4f} N at {squeeze:.4f} mm, out-73 {OUT_73_END_FORCE} N: "
@@ -67,14 +71,14 @@ def test_the_out_73_reference_reads_as_its_published_curve():
 
 
 def test_the_step_route_squeezes_the_cap_the_full_10_mm(step_route_dat):
-    curve = read_curve(step_route_dat, "Nfingp")
+    curve = read_curve(step_route_dat, PLUS_PAD)
 
     assert curve[-1][0] == pytest.approx(10.0)
 
 
 def test_both_fingers_push_with_the_same_force(step_route_dat):
-    plus = read_curve(step_route_dat, "Nfingp")
-    minus = read_curve(step_route_dat, "Nfingm", direction=1.0)
+    plus = read_curve(step_route_dat, PLUS_PAD)
+    minus = read_curve(step_route_dat, MINUS_PAD, pad_at="-x")
 
     assert [s for s, _ in minus] == pytest.approx([s for s, _ in plus])
     assert minus[-1][1] == pytest.approx(plus[-1][1], rel=0.01)
