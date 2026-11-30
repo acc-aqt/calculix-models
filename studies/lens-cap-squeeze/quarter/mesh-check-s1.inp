@@ -1,0 +1,8 @@
+** Lens cap quarter, cad_mesh cut at x = 0 and y = 0, size 1 straight-sided: the include with the TPU 95A section, for mesh_check
+*INCLUDE, INPUT=cap-s1.inp
+*MATERIAL, NAME=TPU95A
+*HYPERELASTIC, NEO HOOKE
+4.3919, 0.00923
+*DENSITY
+1.2e-9
+*SOLID SECTION, ELSET=Eall, MATERIAL=TPU95A

@@ -1,0 +1,63 @@
+** Lens cap squeezed between two fingers, STEP route, quarter: cad_mesh cut at x = 0 and y = 0 (size 1, straight-sided C3D10), half a rigid pad at +x
+*INCLUDE, INPUT=cap-s1.inp
+*MATERIAL, NAME=TPU95A
+*HYPERELASTIC, NEO HOOKE
+4.3919, 0.00923
+*DENSITY
+1.2e-9
+*SOLID SECTION, ELSET=Eall, MATERIAL=TPU95A
+** Half a rigid finger pad at +x, y >= 0 (pad.fbd through cgx_run_batch), as in lens-cap-design out-73
+*INCLUDE, INPUT=pad.inp
+*INCLUDE, INPUT=pad.sur
+** Reference and rotation nodes of the pad
+*NODE, NSET=Nfing
+100501, 38.55, 0., 11.5
+*NODE, NSET=Nrot
+100502, 38.55, 0., 11.5
+*MATERIAL, NAME=PAD
+*ELASTIC
+210000., 0.3
+*DENSITY
+7.85e-9
+*SOLID SECTION, ELSET=Epad, MATERIAL=PAD
+*RIGID BODY, NSET=Npad, REF NODE=100501, ROT NODE=100502
+** One soft 0.01 N/mm z spring at the floor centre, node 1 of N_F1 at (0, 0, 0): the
+** symmetry planes fix x and y, the spring only holds z before the pad grips
+*NSET, NSET=Nspring
+1
+*ELEMENT, TYPE=SPRING1, ELSET=Espring
+60001, 1
+*SPRING, ELSET=Espring
+3
+0.01
+*SURFACE INTERACTION, NAME=FINGER
+*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR
+1000.
+*FRICTION
+0.5, 100.
+** Slave: the outer wall S_F11 (cylinder R 38.5); master: the pad's curved face
+*CONTACT PAIR, INTERACTION=FINGER, TYPE=SURFACE TO SURFACE
+S_F11, Spad
+** Symmetry: cut face F3 lies in x = 0, cut face F2 in y = 0
+*BOUNDARY
+N_F3, 1, 1
+N_F2, 2, 2
+Nfing, 2, 3
+Nrot, 1, 3
+** The pad travels 5.05 mm towards the axis: the 0.05 mm gap, then 10 mm of squeeze
+*STEP, NLGEOM, INC=500
+*STATIC
+0.02, 1., 1e-6, 0.05
+*BOUNDARY
+Nfing, 1, 1, -5.05
+*NODE PRINT, NSET=Nfing, FREQUENCY=1
+U, RF
+*NODE PRINT, NSET=Nspring, FREQUENCY=1
+U
+*NODE FILE
+U, RF
+*EL FILE
+S, E
+*CONTACT FILE
+CDIS, CSTR
+*END STEP
