@@ -266,7 +266,9 @@ found through `$CGX` or on `PATH`, and an X display. It uses `$DISPLAY`, or `:0`
 unset. It exits with code 1 and writes nothing when solver output is missing, and with code 2
 when cgx is missing or writes no image. `--levels` renders only the levels you name,
 `--work-dir <dir>` reads the solver output from somewhere other than `work/`, and
-`--output-dir <dir>` writes `figures/` and `FIGURES.md` somewhere else.
+`--output-dir <dir>` writes `figures/` and `FIGURES.md` somewhere else. `--stage 2` renders
+the ball, the squeeze run and the drop run from the output of `benchmark.py --stage 2` into
+the stage-2 part of `FIGURES.md`, leaving stage 1's figures in place, and the other way round.
 
 ## Running `ccx`
 

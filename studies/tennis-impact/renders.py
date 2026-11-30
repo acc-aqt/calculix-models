@@ -9,6 +9,7 @@ deformed beds, which are tilted to show the out-of-plane displacement.
 import os
 import shutil
 import subprocess
+from dataclasses import dataclass
 from pathlib import Path
 
 from deck import CENTRE_NODE, CLAMPED_ENDS
@@ -36,6 +37,27 @@ NodeSets = dict[str, tuple[int, ...]]
 
 class CgxError(RuntimeError):
     """cgx is missing or did not write the image."""
+
+
+@dataclass(frozen=True)
+class Panel:
+    """One mesh level's image of a figure."""
+
+    label: str
+    """The mesh level's label, the column header."""
+    name: str
+    """The PNG's file name."""
+    script: str
+    source: Path
+    """The file the script reads; cgx runs in its folder."""
+    caption: str
+
+
+@dataclass(frozen=True)
+class Figure:
+    number: int
+    title: str
+    panels: list[Panel]
 
 
 def set_commands(name: str, ids: tuple[int, ...], kind: str = "n") -> list[str]:

@@ -184,6 +184,11 @@ class BallMeshLevel:
     def layers(self) -> int:
         return max(1, self.cube_elements // 2)
 
+    @property
+    def label(self) -> str:
+        """Name and elements along the inner cube's edge, e.g. "coarse 4/edge"."""
+        return f"{self.name} {self.cube_elements}/edge"
+
 
 BALL_COARSE = BallMeshLevel("coarse", cube_elements=4)
 BALL_MEDIUM = BallMeshLevel("medium", cube_elements=8)

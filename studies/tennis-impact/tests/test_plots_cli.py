@@ -3,7 +3,8 @@ import re
 
 import pytest
 
-from benchmark_parameters import COARSE, STRING_BED
+from ball_runner import run_ball_level
+from benchmark_parameters import BALL, BALL_COARSE, COARSE, STRING_BED
 from plots import main
 from renders import find_cgx
 from runner import find_ccx, run_level
@@ -35,6 +36,8 @@ def test_coarse_work_dir_gives_every_render_and_the_figures_page(tmp_path):
         "fig6-hold-coarse.png",
     ]
     page = (output_dir / "FIGURES.md").read_text()
+    assert "## Stage 1: string bed" in page
+    assert "## Stage 2" not in page
     assert "| coarse 1/bay |" in page
     assert "![Figure 1, coarse 1/bay: String bed](figures/fig1-model-coarse.png)" in page
     assert "all 70 clamped ends carry 250.0 N" in page
@@ -72,3 +75,62 @@ def test_missing_cgx_writes_no_figures(tmp_path, capsys, monkeypatch):
     assert code == 2
     assert not (tmp_path / "out").exists()
     assert "cgx not found" in capsys.readouterr().err
+
+
+STAGE_1_SECTION = "## Stage 1: string bed\n\n### Figure 1. String bed\n\nkept as it was\n"
+
+
+@pytest.mark.skipif(
+    CCX is None or CGX is None or not os.environ.get("DISPLAY"),
+    reason="needs ccx, cgx ($CGX or PATH) and an X display ($DISPLAY)",
+)
+def test_stage_2_renders_the_ball_squeeze_and_drop_next_to_stage_1s_figures(tmp_path):
+    work_dir, output_dir = tmp_path / "work", tmp_path / "out"
+    run_ball_level(BALL_COARSE, BALL, work_dir, CCX)
+    output_dir.mkdir()
+    (output_dir / "FIGURES.md").write_text(f"# Old title\n\n{STAGE_1_SECTION}")
+
+    code = main(
+        ["--stage", "2", "--levels", "coarse", "--work-dir", str(work_dir),
+         "--output-dir", str(output_dir)]
+    )  # fmt: skip
+
+    assert code == 0
+    pngs = sorted(p.name for p in (output_dir / "figures").glob("*.png"))
+    assert pngs == ["fig7-ball-coarse.png", "fig8-squeeze-coarse.png", "fig9-drop-coarse.png"]
+    page = (output_dir / "FIGURES.md").read_text()
+    assert STAGE_1_SECTION in page
+    assert page.index(STAGE_1_SECTION) < page.index("## Stage 2: ball")
+    assert "| coarse 4/edge |" in page
+    assert (
+        "![Figure 7, coarse 4/edge: Ball between the plates](figures/fig7-ball-coarse.png)" in page
+    )
+    assert "256 C3D8 elements and 321 nodes" in page
+    # Prototype: the reaction first passes 80 N at 80.7 N, t = 81.385 ms.
+    squeeze = re.search(r"reaches 80 N: F = (\d+\.\d) N", page)
+    assert squeeze is not None
+    assert 80 <= float(squeeze.group(1)) < 82
+    # Prototype: 469 N at t = 2.013 ms.
+    drop = re.search(r"the largest contact force, F = (\d+) N", page)
+    assert drop is not None
+    assert 400 < float(drop.group(1)) < 560
+
+
+def test_stage_2_missing_drop_output_writes_no_figures(tmp_path, capsys):
+    work_dir = tmp_path / "work"
+    for name in ("squeeze.inp", "squeeze.frd", "squeeze.dat"):
+        path = work_dir / "coarse" / "squeeze" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+
+    code = main(
+        ["--stage", "2", "--levels", "coarse", "--work-dir", str(work_dir),
+         "--output-dir", str(tmp_path / "out")]
+    )  # fmt: skip
+
+    assert code == 1
+    assert not (tmp_path / "out").exists()
+    err = capsys.readouterr().err
+    assert "drop.frd" in err
+    assert "squeeze.frd" not in err
+    assert "benchmark.py --stage 2" in err

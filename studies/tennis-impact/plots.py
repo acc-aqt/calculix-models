@@ -1,17 +1,30 @@
-"""Render the figures with cgx and write FIGURES.md from the solver output benchmark.py left.
+"""Render a stage's figures with cgx and write them into FIGURES.md from the solver output
+benchmark.py left.
 
-Each entry of FIGURES renders one PNG per mesh level from a cgx script and captions it; the
-figures page lists them in order, the mesh levels side by side. Exit codes: 0 figures written,
+Stage 1, the default, renders the string bed; stage 2 renders the ball. Each figure has one PNG
+per mesh level, rendered from a cgx script and captioned; the figures page lists them in order,
+the mesh levels side by side, and keeps each stage's figures under its own "## Stage n:"
+heading, so rendering one stage leaves the other's in place. Exit codes: 0 figures written,
 1 the results of a run are missing, 2 cgx missing or failed (nothing written in either case).
 """
 
 import argparse
 import math
+import re
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from benchmark_parameters import MESH_LEVELS, STRING_BED, MeshLevel
+import ball_figures
+from benchmark_parameters import (
+    BALL,
+    BALL_MESH_LEVELS,
+    MESH_LEVELS,
+    STRING_BED,
+    BallMeshLevel,
+    MeshLevel,
+)
 from deck import (
     CENTRE_NODE,
     CLAMPED_ENDS,
@@ -27,6 +40,8 @@ from renders import (
     DEFORMATION_SCALE,
     TILT,
     CgxError,
+    Figure,
+    Panel,
     displacement_script,
     find_cgx,
     hold_script,
@@ -60,15 +75,13 @@ class RunOutput:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    levels = [LEVELS_BY_NAME[name] for name in args.levels]
-    files = {
-        (level, run): result_files(level, args.work_dir, run) for level in levels for run in RUNS
-    }
-    missing = [path for pair in files.values() for path in pair if not path.is_file()]
+    stage = STAGES[args.stage]
+    levels = [stage.levels[name] for name in args.levels or stage.levels]
+    missing = [path for path in stage.required_files(levels, args.work_dir) if not path.is_file()]
     if missing:
         listed = "\n".join(f"  {path}" for path in missing)
         print(
-            f"Missing solver output:\n{listed}\nRun benchmark.py first; no figures written.",
+            f"Missing solver output:\n{listed}\nRun {stage.command} first; no figures written.",
             file=sys.stderr,
         )
         return 1
@@ -77,25 +90,15 @@ def main(argv: list[str] | None = None) -> int:
         print("cgx not found (set CGX or put cgx on PATH); no figures written", file=sys.stderr)
         return 2
 
-    outputs = {key: _run_output(*key, frd) for key, (frd, _) in files.items()}
     staged, sections = [], []
     try:
-        for number, slug, title, run, script, caption in FIGURES:
-            panels = []
-            for level in levels:
-                output = outputs[level, run]
-                name = f"fig{number}-{slug}-{level.name}.png"
-                png = output.frd.parent / name
-                print(f"Rendering {name} ...", flush=True)
-                render(
-                    script(output.frd.name, output.deck.node_sets, **output.datasets),
-                    output.frd,
-                    png,
-                    cgx,
-                )
+        for figure in stage.figures(levels, args.work_dir):
+            for panel in figure.panels:
+                png = panel.source.parent / panel.name
+                print(f"Rendering {panel.name} ...", flush=True)
+                render(panel.script, panel.source, png, cgx)
                 staged.append(png)
-                panels.append((level, name, caption(output)))
-            sections.append(_figure_section(number, title, panels))
+            sections.append(_figure_section(figure))
     except CgxError as error:
         print(f"{error}\nStopped; no figures written.", file=sys.stderr)
         return 2
@@ -105,9 +108,41 @@ def main(argv: list[str] | None = None) -> int:
     for png in staged:
         png.replace(figures_dir / png.name)
     page = args.output_dir / "FIGURES.md"
-    page.write_text(_figures_page(sections))
+    parts = _stage_parts(page.read_text()) if page.is_file() else {}
+    parts[args.stage] = f"## Stage {args.stage}: {stage.title}\n\n" + "\n".join(sections)
+    page.write_text(_figures_page(parts))
     print(f"Figures written to {figures_dir} and {page}")
     return 0
+
+
+def _stage_1_files(levels: list[MeshLevel], work_dir: Path) -> list[Path]:
+    return [path for level in levels for run in RUNS for path in result_files(level, work_dir, run)]
+
+
+def _stage_1_figures(levels: list[MeshLevel], work_dir: Path) -> list[Figure]:
+    outputs = {
+        (level, run): _run_output(level, run, result_files(level, work_dir, run)[0])
+        for level in levels
+        for run in RUNS
+    }
+    return [
+        Figure(
+            number,
+            title,
+            [
+                Panel(
+                    level.label,
+                    f"fig{number}-{slug}-{level.name}.png",
+                    script(output.frd.name, output.deck.node_sets, **output.datasets),
+                    output.frd,
+                    caption(output),
+                )
+                for level in levels
+                for output in [outputs[level, run]]
+            ],
+        )
+        for number, slug, title, run, script, caption in FIGURES
+    ]
 
 
 def _run_output(level: MeshLevel, run: str, frd: Path) -> RunOutput:
@@ -265,43 +300,91 @@ FIGURES = (
 """(number, file slug, title, run, cgx script, caption)."""
 
 
-def _figure_section(number: int, title: str, panels: list[tuple[MeshLevel, str, str]]) -> str:
+@dataclass(frozen=True)
+class Stage:
+    title: str
+    command: str
+    """The command that leaves the solver output the figures read."""
+    levels: dict[str, MeshLevel | BallMeshLevel]
+    required_files: Callable[[list, Path], list[Path]]
+    figures: Callable[[list, Path], list[Figure]]
+
+
+STAGES = {
+    1: Stage("string bed", "benchmark.py", LEVELS_BY_NAME, _stage_1_files, _stage_1_figures),
+    2: Stage(
+        "ball",
+        "benchmark.py --stage 2",
+        {level.name: level for level in BALL_MESH_LEVELS},
+        ball_figures.required_files,
+        lambda levels, work_dir: ball_figures.figures(levels, BALL, work_dir),
+    ),
+}
+_STAGE_HEADING = re.compile(r"^## Stage (\d+):", re.MULTILINE)
+
+
+def _figure_section(figure: Figure) -> str:
     """One figure with the image of every mesh level side by side, then each level's caption."""
-    header = "| " + " | ".join(level.label for level, _, _ in panels) + " |"
+    panels = figure.panels
+    header = "| " + " | ".join(panel.label for panel in panels) + " |"
     rule = "|" + "---|" * len(panels)
     images = (
         "| "
         + " | ".join(
-            f"![Figure {number}, {level.label}: {title}](figures/{name})"
-            for level, name, _ in panels
+            f"![Figure {figure.number}, {panel.label}: {figure.title}](figures/{panel.name})"
+            for panel in panels
         )
         + " |"
     )
-    captions = [f"**{level.label}.** {caption}" for level, _, caption in panels]
+    captions = [f"**{panel.label}.** {panel.caption}" for panel in panels]
     return (
-        "\n\n".join([f"## Figure {number}. {title}", f"{header}\n{rule}\n{images}", *captions])
+        "\n\n".join(
+            [
+                f"### Figure {figure.number}. {figure.title}",
+                f"{header}\n{rule}\n{images}",
+                *captions,
+            ]
+        )
         + "\n"
     )
 
 
-def _figures_page(sections: list[str]) -> str:
+def _stage_parts(page: str) -> dict[int, str]:
+    """Each stage's part of an existing figures page, from its "## Stage n:" heading on."""
+    starts = [(m.start(), int(m.group(1))) for m in _STAGE_HEADING.finditer(page)]
+    ends = [start for start, _ in starts[1:]] + [len(page)]
+    return {
+        stage: page[start:end].rstrip("\n") + "\n"
+        for (start, stage), end in zip(starts, ends, strict=True)
+    }
+
+
+def _figures_page(parts: dict[int, str]) -> str:
     header = [
-        "# Tennis impact stage 1: string bed figures",
+        "# Tennis impact figures",
         "",
-        "Generated by `python plots.py` with cgx from the solver output of "
-        "`python benchmark.py`. Do not edit by hand. The numbers are in [REPORT.md](REPORT.md).",
+        "Generated with cgx by `python plots.py` from the solver output of "
+        "`python benchmark.py`, and by `python plots.py --stage 2` from that of "
+        "`python benchmark.py --stage 2`. Do not edit by hand. The numbers are in "
+        "[REPORT.md](REPORT.md) and REPORT-stage2.md.",
         "",
     ]
-    return "\n".join(header) + "\n" + "\n".join(sections)
+    return "\n".join(header) + "\n" + "\n".join(parts[stage] for stage in sorted(parts))
 
 
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
+        "--stage",
+        type=int,
+        choices=sorted(STAGES),
+        default=1,
+        help="1: the string bed (default); 2: the ball's squeeze and drop runs",
+    )
+    parser.add_argument(
         "--levels",
         nargs="+",
         choices=list(LEVELS_BY_NAME),
-        default=list(LEVELS_BY_NAME),
         help="mesh levels to render side by side (default: all)",
     )
     parser.add_argument("--work-dir", type=Path, default=HERE / "work")
