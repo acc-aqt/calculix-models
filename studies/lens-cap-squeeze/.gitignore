@@ -9,3 +9,4 @@ hcpy_*.png
 
 # Solver results too large to commit (the squeeze .frd is about 300 MB); results/squeeze.dat is committed
 results/*.frd
+quarter/results/*.frd
