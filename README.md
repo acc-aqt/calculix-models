@@ -36,6 +36,7 @@ My own models, built around an engineering question, verified or validated where
 | Study | Physics | Stage and verdict | Details |
 |---|---|---|---|
 | Tennis impact | Explicit dynamics of a pre-tensioned racket string bed, later hit by a ball | Stage 1 of 4, the string bed: verified against a tension-net reference, PASS | [README](studies/tennis-impact/README.md), [report](studies/tennis-impact/REPORT.md) |
+| Lens cap squeeze | Nonlinear squeeze of an elastomer cap meshed from its STEP file through the MCP | In progress: meshed and faces picked by name; the squeeze and its comparison come next | [README](studies/lens-cap-squeeze/README.md) |
 
 ## What I learned
 
