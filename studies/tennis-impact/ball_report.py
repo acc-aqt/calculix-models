@@ -37,6 +37,7 @@ def render_ball_report(
     results: Sequence[BallLevelResult], params: BallParameters, ccx_version: str
 ) -> str:
     verdict_line = verdict_text(ball_verdict(results, params))
+    squeezes = [r.squeeze for r in results]
     lines = [
         "# Tennis impact stage 2: ball study report",
         "",
@@ -48,8 +49,8 @@ def render_ball_report(
         f"| Verdict | **{verdict_line}** |",
         "",
         *_parameters_section(params),
-        *_time_increment_section([r.squeeze for r in results]),
-        *_squeeze_section([r.squeeze for r in results], params),
+        *_time_increment_section(squeezes),
+        *_squeeze_section(squeezes, params),
         *_drop_section(results),
         *_cost_section(results),
         *_verdict_section(verdict_line, params),
@@ -197,7 +198,7 @@ def _cost_section(results: Sequence[BallLevelResult]) -> list[str]:
     lines += [
         f"| {record.mesh_level.name} | {run} | {record.increments} | {record.wall_time:.1f} |"
         for r in results
-        for run, record in (("squeeze", r.squeeze), ("drop", r.drop))
+        for run, record in r.runs()
     ]
     return [*lines, ""]
 

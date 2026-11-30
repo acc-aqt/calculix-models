@@ -62,9 +62,9 @@ def _stage_2(args: argparse.Namespace, ccx: Path) -> int:
         for name in args.levels:
             print(f"Running mesh level {name}, squeeze and drop runs ...", flush=True)
             result = run_ball_level(BALL_LEVELS_BY_NAME[name], BALL, args.work_dir, ccx)
-            for run, record in (("squeeze run", result.squeeze), ("drop run", result.drop)):
+            for run, record in result.runs():
                 print(
-                    f"  {run}: {record.increments} increments in {record.wall_time:.1f} s",
+                    f"  {run} run: {record.increments} increments in {record.wall_time:.1f} s",
                     flush=True,
                 )
             results.append(result)

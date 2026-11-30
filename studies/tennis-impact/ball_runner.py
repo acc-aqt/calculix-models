@@ -89,6 +89,10 @@ class BallLevelResult:
     squeeze: SqueezeResult
     drop: DropResult
 
+    def runs(self) -> tuple[tuple[str, SqueezeResult | DropResult], ...]:
+        """Each run's job name with its record, the squeeze run first."""
+        return ((SQUEEZE, self.squeeze), (DROP, self.drop))
+
 
 def run_ball_level(
     level: BallMeshLevel, params: BallParameters, work_dir: Path, ccx: Path
