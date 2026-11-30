@@ -3,11 +3,16 @@
     {"tool": "cad_mesh", "step_path": "slip-on-cap-73_0.step", "output_path": "quarter/cap-s2.inp", "size": 2, "straight_sided": true,
      "cut_planes": [{"point": [0, 0, 0], "normal": [-1, 0, 0]}, {"point": [0, 0, 0], "normal": [0, -1, 0]}]},
     {"tool": "cad_mesh", "step_path": "slip-on-cap-73_0.step", "output_path": "quarter/cap-s1.inp", "size": 1, "straight_sided": true,
+     "cut_planes": [{"point": [0, 0, 0], "normal": [-1, 0, 0]}, {"point": [0, 0, 0], "normal": [0, -1, 0]}]},
+    {"tool": "cad_mesh", "step_path": "slip-on-cap-73_0.step", "output_path": "quarter/cap-s1-curved.inp", "size": 1,
      "cut_planes": [{"point": [0, 0, 0], "normal": [-1, 0, 0]}, {"point": [0, 0, 0], "normal": [0, -1, 0]}]}
   ],
   "meshes": {
     "cap-s2.inp": {"nodes": 9657, "elements": 4763, "element_types": {"C3D10": 4763}, "bounding_box": {"min": [0, 0, 0], "max": [38.5, 38.5, 20]}, "gmsh_warnings": []},
-    "cap-s1.inp": {"nodes": 46648, "elements": 26299, "element_types": {"C3D10": 26299}, "bounding_box": {"min": [0, 0, 0], "max": [38.5, 38.5, 20]}, "gmsh_warnings": []}
+    "cap-s1.inp": {"nodes": 46648, "elements": 26299, "element_types": {"C3D10": 26299}, "bounding_box": {"min": [0, 0, 0], "max": [38.5, 38.5, 20]}, "gmsh_warnings": []},
+    "cap-s1-curved.inp": {"nodes": 46648, "elements": 26299, "element_types": {"C3D10": 26299}, "bounding_box": {"min": [0, 0, 0], "max": [38.5, 38.5, 20]},
+                          "gmsh_warnings": ["Warning : Volume mesh: worst distortion = -0.355333 (avg = 0.988363, 19 elements with jac. < 0)"],
+                          "note": "same nodes ids, elements and face sets as cap-s1.inp; only the mid-side nodes on curved faces move"}
   },
   "faces": [
     {"name": "F1", "surface_type": "plane", "area": 1104.466167, "centroid": [15.915494, 15.915494, 0], "normal": [0, 0, -1], "nodes": {"s2": 1425, "s1": 5414}},
