@@ -1,0 +1,16 @@
+[project]
+name = "calculix-models"
+version = "0.1.0"
+description = "Root checks of the CalculiX models README against the models and their reports"
+requires-python = ">=3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["benchmarks", "studies"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]

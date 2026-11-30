@@ -2,7 +2,7 @@
 
 ### Issue tracker
 
-Issues are tracked in GitHub Issues for acc-aqt/test-calculix-mpc (via `gh`). See `docs/agents/issue-tracker.md`.
+Issues are tracked in GitHub Issues for acc-aqt/calculix-models (via `gh`). See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 
