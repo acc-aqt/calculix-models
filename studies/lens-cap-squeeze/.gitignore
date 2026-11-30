@@ -1,0 +1,8 @@
+# Run directories of the calculix MCP (Gmsh and ccx runs)
+.calculix-mcp/
+
+# Element-size trials (meshes, decks and node sets made while choosing the size)
+trial/
+
+# cgx output when a render script is run by hand
+cgx/hcpy_*.png
