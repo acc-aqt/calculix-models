@@ -64,11 +64,18 @@ class Ball:
         return sum(_volume(self._points(eid)) for eid in self.elements)
 
     def nodal_masses(self) -> dict[int, float]:
-        """The lumped mass at each node in t: an eighth of every attached element's mass."""
+        """The lumped mass at each node in t, each element's mass shared out by diagonal scaling
+        (HRZ): in proportion to the diagonal of its consistent mass matrix, ∫N_i² dV.
+
+        An even eighth per node would lump the same total, but the drop run's kinetic energy
+        from it drifts by about 1 % from the energy ccx conserves, against about 0.4 % with
+        diagonal scaling, which is how ccx's explicit mass appears to be lumped."""
         masses = dict.fromkeys(self.nodes, 0.0)
         for eid, connectivity in self.elements.items():
-            share = self.density * _volume(self._points(eid)) / 8
-            for n in connectivity:
+            points = self._points(eid)
+            diagonal = _mass_diagonal(points)
+            shares = self.density * _volume(points) * diagonal / diagonal.sum()
+            for n, share in zip(connectivity, shares, strict=True):
                 masses[n] += share
         return masses
 
@@ -195,23 +202,31 @@ def _jacobian(corners: np.ndarray) -> float:
 
 
 _GAUSS = [(x, y, z) for x in (-1, 1) for y in (-1, 1) for z in (-1, 1)]
+_SIGNS = np.array([[2 * d - 1 for d in offset] for offset in _CORNERS], dtype=float)
 
 
 def _volume(points: np.ndarray) -> float:
     """The exact volume of a trilinear brick by 2 × 2 × 2 Gauss integration."""
-    signs = np.array([[2 * d - 1 for d in offset] for offset in _CORNERS], dtype=float)
-    volume = 0.0
+    return sum(jacobian for _, jacobian in _gauss_points(points))
+
+
+def _mass_diagonal(points: np.ndarray) -> np.ndarray:
+    """∫N_i² dV of each corner by 2 × 2 × 2 Gauss integration."""
+    return sum(shape**2 * jacobian for shape, jacobian in _gauss_points(points))
+
+
+def _gauss_points(points: np.ndarray):
+    """The shape functions and the Jacobian determinant at each 2 × 2 × 2 Gauss point."""
     g = 1 / math.sqrt(3)
     for gauss in _GAUSS:
         x = np.array(gauss) * g
+        factors = 1 + _SIGNS * x
+        shape = np.prod(factors, axis=1) / 8
         derivatives = np.empty((8, 3))
-        for c, s in enumerate(signs):
-            factors = 1 + s * x
-            for d in range(3):
-                others = [factors[e] for e in range(3) if e != d]
-                derivatives[c, d] = s[d] * others[0] * others[1] / 8
-        volume += np.linalg.det(points.T @ derivatives)
-    return volume
+        for d in range(3):
+            others = [e for e in range(3) if e != d]
+            derivatives[:, d] = _SIGNS[:, d] * factors[:, others[0]] * factors[:, others[1]] / 8
+        yield shape, np.linalg.det(points.T @ derivatives)
 
 
 @dataclass(frozen=True)

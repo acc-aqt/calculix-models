@@ -32,10 +32,10 @@ def test_coarse_squeeze_writes_a_report_with_the_deformation_at_80_n_inside_the_
     assert "Version 2.24" in text
     assert "| Ball | d = 67 mm, m = 57.7 g |" in text
     assert re.search(r"\| Rubber \| compressible Neo-Hooke, E = 1\.411 MPa", text)
-    # Prototype: Δt_crit = 33.55 µs from the coarse ball's elements, 37.84 µs from the contact.
+    # Prototype: Δt_crit = 33.55 µs from the coarse ball's elements, 34.53 µs from the contact.
     row = re.search(
         r"^\| coarse \| 4 \| 321 \| 256 \| 1\.678e-05 \| 3\.355e-05 \| 0\.5 \| 3\.355e-05 "
-        r"\| 3\.784e-05 \| 6621 \|$",
+        r"\| 3\.453e-05 \| 6621 \|$",
         text,
         re.MULTILINE,
     )

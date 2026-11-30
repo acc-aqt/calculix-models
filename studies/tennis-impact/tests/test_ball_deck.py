@@ -4,7 +4,7 @@ from dataclasses import replace
 import pytest
 
 from ball_deck import generate_squeeze_deck
-from benchmark_parameters import BALL, BALL_COARSE
+from benchmark_parameters import BALL, BALL_COARSE, BALL_MESH_LEVELS
 
 
 @pytest.fixture(scope="module")
@@ -44,6 +44,16 @@ def test_pushing_plate_closes_by_1_5_times_the_target_over_10_squeeze_periods(co
     assert coarse_deck.step_time == pytest.approx(10 * coarse_deck.squeeze_period)
     assert coarse_deck.plate_travel == pytest.approx(9.75)
     assert f"PUSHER, 3, 3, {-9.75:.12e}" in coarse_deck.text
+
+
+def test_contact_limit_takes_the_surface_nodes_masses_lumped_by_diagonal_scaling(coarse_deck):
+    # Prototype: diagonal scaling (HRZ) leaves the coarse ball's surface nodes lighter than an
+    # even eighth of each element would, 34.53 µs against 37.84 µs, while every level's nodal
+    # masses still add up to the ball's 57.7 g.
+    assert coarse_deck.contact_time_increment == pytest.approx(34.53e-6, rel=1e-3)
+    for level in BALL_MESH_LEVELS:
+        masses = generate_squeeze_deck(BALL, level).ball.nodal_masses()
+        assert sum(masses.values()) == pytest.approx(57.7e-6, rel=1e-9)
 
 
 def test_a_stiffer_penalty_gives_a_smaller_critical_time_increment():
