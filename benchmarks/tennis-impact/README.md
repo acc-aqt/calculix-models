@@ -2,10 +2,11 @@
 
 A pre-tensioned racket string bed, solved in explicit time with CalculiX `ccx` 2.24
 (`*DYNAMIC, EXPLICIT`) and checked against a tension-net reference: a small numpy model of the
-same net that doesn't use `ccx`. It is the first explicit-dynamics benchmark in this repo. The
-others are static solves. This one has to deal with stable time increments, ramped loads and
-energy balance, and the sections below explain each of these choices. It is stage 1 of 4 of the
-tennis-impact benchmark; see issue #39 for the full spec and
+same string bed that doesn't use `ccx`. It is the first explicit-dynamics benchmark in this
+repo. The others are static solves. This one has to deal with the critical time increment,
+ramped loads and energy balance, and the sections below explain each of these choices. It is
+stage 1 of 4 of the tennis-impact benchmark; see
+[issue #39](https://github.com/acc-aqt/test-calculix-mpc/issues/39) for the full spec and
 [ADR 0005](../../docs/adr/0005-string-bed-as-springa-chains.md) for why the strings are spring
 chains and not trusses.
 
@@ -15,8 +16,8 @@ chains and not trusses.
   this one has mass, so the tonne matters: 1 N = 1 t·mm/s².
 - **String bed.** 16 main strings along the head's long axis (x) and 19 cross strings along y,
   each set evenly spaced across an elliptical head with semi-axes 165 mm (x) and 124 mm (y), in
-  the z = 0 plane. Main and cross strings share a node at every crossing, so the bed acts as one
-  net. The sliding and friction of a real woven bed are left out.
+  the z = 0 plane. Main and cross strings share a node at every crossing, so the string bed
+  moves as one connected structure. The sliding and friction of a real woven bed are left out.
 - **String.** Nylon-like: d = 1.3 mm, E = 5000 MPa, ρ = 1.14·10⁻⁹ t/mm³, so EA = 6636.6 N and
   μ = ρA = 1.5131·10⁻⁹ t/mm.
 - **Springs with built-in pre-tension.** Each string is a chain of SPRINGA elements, one per
@@ -35,8 +36,8 @@ chains and not trusses.
   itself. The generator picks the nearest crossing, and the lowest node id when two are equally
   near.
 - **Mesh levels**, as spring segments per bay (the part of a string between neighbouring
-  crossings, or between a crossing and the frame): coarse 1, medium 2, fine 4. On coarse the
-  bed has 330 nodes, 555 SPRINGA segments and 330 MASS elements. Splitting the bays doesn't
+  crossings, or between a crossing and the head ellipse): coarse 1, medium 2, fine 4. On coarse
+  the bed has 330 nodes, 555 SPRINGA segments and 330 MASS elements. Splitting the bays doesn't
   change the stiffness at the crossings, but it does put more mass points along each string, so
   the frequency converges.
 
@@ -63,7 +64,7 @@ free nodes, where m_n is the nodal mass and R_n is the row sum of the node's sti
 attached segment adds (EA + T₀)/L_e, the axial and the pre-tension stiffness, and adds it once
 more as the coupling to its other end, unless that end is clamped. This is a Gershgorin bound,
 so it is never above the exact 2/ω_max. On coarse it gives 3.74 µs against the exact 5.16 µs.
-The run then uses Δt = 0.5 × Δt_crit, a safety factor of 2 on a bound that is already
+The run then uses Δt = 0.5 × Δt_crit, a safety factor of 0.5 on a bound that is already
 conservative:
 
 | Mesh level | Δt_crit (s) | Δt (s) |
@@ -128,9 +129,9 @@ every run and stop the benchmark with exit code 2 and no report:
   far more than that.
 - **Energy-drift guard (free-vibration run).** Nothing adds or removes energy, so the kinetic
   plus spring energy must stay within 1 % of its initial value. ccx has no energy print card, so
-  both energies are computed in Python from the printed U and V and the known spring curves. A
-  stable run drifts by about 10⁻⁵. A time increment above the stability limit makes the energy
-  grow without bound.
+  both energies are computed in Python from the printed U and V and the known spring curves. In the
+  committed report the drift is 0.0024 % on coarse and 0.0000 % on medium and fine. A time
+  increment above the stability limit makes the energy grow without bound.
 
 The tests solve broken variants of the deck (`tests/broken_variants.py`). One shifts every
 spring curve up by 2.5 N, 1 % of T₀, so the strings sit at 252.5 N, and this trips the tension
@@ -149,10 +150,11 @@ From the committed [REPORT.md](REPORT.md) (ccx 2.24, all three levels):
 
 The verdict is **PASS**: on every level the centre stiffness is within ±2 % and the frequency
 within ±1 % of the tension-net reference at the same discretisation. There is no verdict unless
-all three levels were run. The **f fine reference** is the reference at 8 segments per bay, for
-information only. The gap between f and it is mostly the level's discretisation error, while the
-f error is the solver's. Published measurements put real string beds at roughly 500–600 Hz.
-That range is a plausibility check for information only, not part of the verdict.
+all three levels were run. The **Fine reference frequency** (the "f fine reference" column) is
+the reference at 8 segments per bay, for information only. The gap between f and it is mostly
+the level's discretisation error, while the f error is the solver's. Published measurements put
+real string beds at roughly 500–600 Hz. That range is a plausibility check for information only,
+not part of the verdict.
 
 The reference itself is checked on a single string. There it reproduces δ = FL/4T for a centre
 load and f₁ = (1/2L)·√(T/μ) once the string has enough segments (`tests/test_reference.py`). In
@@ -161,8 +163,9 @@ formula's 677.5 Hz, and its end tension stayed at 250.0 N.
 
 ## Gotchas found probing ccx 2.24
 
-These are why the model looks the way it does. ADR 0005 records the first two. Issue #39
-records the third.
+These are why the model looks the way it does. Issue #39 records all three, and it is also
+where the stage-2 ball is required to be solid elements. ADR 0005 records the first two, the
+T3D2 expansion and the thermal pre-tension.
 
 - **T3D2 trusses don't work in an explicit step.** ccx expands every T3D2 truss into C3D20R
   bricks tied to the truss nodes by mean-rotation MPCs. The explicit procedure rejects them with
@@ -257,7 +260,8 @@ micromamba run -p "$HOME/micromamba/envs/calculix-bench" python plots.py
 `plots.py` reads the `.frd` of every run and mesh level and doesn't run `ccx`. It needs cgx,
 found through `$CGX` or on `PATH`, and an X display. It uses `$DISPLAY`, or `:0` when that is
 unset. It exits with code 1 and writes nothing when solver output is missing, and with code 2
-when cgx is missing or writes no image. `--levels` renders only the levels you name, and
+when cgx is missing or writes no image. `--levels` renders only the levels you name,
+`--work-dir <dir>` reads the solver output from somewhere other than `work/`, and
 `--output-dir <dir>` writes `figures/` and `FIGURES.md` somewhere else.
 
 ## Running `ccx`

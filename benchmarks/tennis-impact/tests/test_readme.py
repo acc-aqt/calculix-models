@@ -1,9 +1,9 @@
 import re
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent.parent
-README = HERE / "README.md"
-REPORT = HERE / "REPORT.md"
+BENCHMARK = Path(__file__).resolve().parent.parent
+README = BENCHMARK / "README.md"
+REPORT = BENCHMARK / "REPORT.md"
 
 
 def level_tables(text: str) -> list[dict[str, dict[str, str]]]:
@@ -47,5 +47,5 @@ def test_readme_links_the_adr_the_report_the_parent_issue_and_the_figures():
     assert "REPORT.md" in local
     assert "FIGURES.md" in local
     assert any(t.startswith("figures/") and t.endswith(".png") for t in local)
-    assert "#39" in text
-    assert [t for t in local if not (HERE / t).exists()] == []
+    assert "https://github.com/acc-aqt/test-calculix-mpc/issues/39" in targets
+    assert [t for t in local if not (BENCHMARK / t).exists()] == []
