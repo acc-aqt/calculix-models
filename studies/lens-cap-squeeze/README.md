@@ -1,14 +1,16 @@
 # Lens cap squeeze: the STEP route
 
 The slip-on lens cap for a 73 mm lens, squeezed between two fingers, rebuilt from its STEP file
-with the calculix MCP tools only. There is no meshing script and no deck generator: `cad_mesh`
-meshes the part with Gmsh and returns a face table, the faces the squeeze needs are picked from
-that table by name, and the deck is put together with `inp_edit`. The question is whether this
+with the calculix MCP tools only. There is no meshing script for the part and no deck generator:
+`cad_mesh` meshes the part with Gmsh and returns a face table, the faces the squeeze needs are
+picked from that table by name, and the deck is put together with `inp_edit`. Only the two rigid
+finger pads are meshed by a script, the small cgx script `pads.fbd`, run with `cgx_run_batch`. The question is whether this
 route reproduces the hand-scripted quarter-hex squeeze model in `lens-cap-design/fea/out-73`.
 
 **Result.** At the end of the squeeze (10 mm off the cap's diameter) each finger pushes with
-4.8925 N, against 4.8440 N in `out-73`: a gap of **+1.0 %**, inside the ~5 % threshold, so the
-STEP route works. Along the curve the gap stays between −4.0 % and +6.7 %, because both curves
+4.8925 N, against 4.8440 N in `out-73`: a gap of **+1.0 %**, inside the 5 % threshold. The STEP
+route gets close to the hand-scripted model, but the agreement at the end is closer than the
+mesh deserves. Along the curve the gap stays between −4.0 % and +6.7 %, because both curves
 step unevenly as the wall sticks and slips under the pads. One caveat: at size 2 mm the
 straight-sided C3D10 mesh used here is about 4 % softer than the curved one
 ([Mesh](#mesh)), so the close agreement at the end is partly a balance of errors in opposite

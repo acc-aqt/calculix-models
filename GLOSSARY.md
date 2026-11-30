@@ -318,7 +318,7 @@ _Avoid_: Stage-1 result, pass criteria
 The squeeze of the slip-on cap for a 73 mm lens between two fingers, rebuilt from `slip-on-cap-73_0.step` and compared with the hand-scripted model in `lens-cap-design`. Units are N, mm and MPa.
 
 **STEP route**:
-Building a model from a CAD part with the calculix MCP tools only: `cad_mesh` meshes the STEP file with Gmsh, the faces the model needs are picked from the face table by name, the deck is put together with `inp_edit`, and `ccx_solve` and the `frd_*` tools solve and query it. There is no meshing script and no deck generator.
+Building a model from a CAD part with the calculix MCP tools only: `cad_mesh` meshes the STEP file with Gmsh, the faces the model needs are picked from the face table by name, the deck is put together with `inp_edit`, and `ccx_solve` and the `frd_*` tools solve and query it. There is no meshing script for the part and no deck generator; small helper parts such as the lens cap's finger pads may still be meshed by a short cgx script run with `cgx_run_batch`.
 _Avoid_: CAD import, Gmsh route, automatic meshing
 
 **Face table**:

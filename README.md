@@ -37,7 +37,7 @@ My own models, built around an engineering question, verified or validated where
 | Study | Physics | Stage and verdict | Details |
 |---|---|---|---|
 | Tennis impact | Explicit dynamics of a pre-tensioned racket string bed, later hit by a ball | Stage 1 of 4, the string bed: verified against a tension-net reference, PASS | [README](studies/tennis-impact/README.md), [report](studies/tennis-impact/REPORT.md) |
-| Lens cap squeeze | Nonlinear squeeze of an elastomer cap meshed from its STEP file through the MCP | Finger force at 10 mm squeeze +1.0 % from the hand-scripted quarter-hex model, within the 5 % threshold: the STEP route works | [README](studies/lens-cap-squeeze/README.md) |
+| Lens cap squeeze | Nonlinear squeeze of an elastomer cap meshed from its STEP file through the MCP | Finger force at 10 mm squeeze +1.0 % from the hand-scripted quarter-hex model, within the 5 % threshold, but partly through cancelling mesh errors (straight-sided C3D10 about 4 % softer, one element through the wall stiffer); along the curve −4.0 to +6.7 % | [README](studies/lens-cap-squeeze/README.md) |
 
 ## What I learned
 
