@@ -1,11 +1,8 @@
-import os
-import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
 
+from ccx_run import find_ccx, solve
 from force_curve import read_curve
 
 STUDY = Path(__file__).resolve().parent.parent
@@ -21,25 +18,6 @@ MINUS_PAD = "Nfingm"
 """Node set of the -x pad's reference node in squeeze.inp."""
 
 
-def find_ccx() -> Path | None:
-    """$CCX if set, else ccx on PATH; None when there is no such executable."""
-    found = shutil.which(os.environ.get("CCX") or "ccx")
-    return Path(found) if found else None
-
-
-def solve(work: Path, ccx: Path) -> Path:
-    """Solve a copy of the committed deck and its includes in `work`; return its .dat."""
-    includes = re.findall(r"^\*INCLUDE, INPUT=(\S+)", DECK.read_text(), re.MULTILINE)
-    for name in [DECK.name, *includes]:
-        shutil.copy(STUDY / name, work / name)
-    env = {**os.environ, "OMP_NUM_THREADS": "4"}
-    completed = subprocess.run(
-        [str(ccx), "-i", DECK.stem], cwd=work, env=env, capture_output=True, text=True
-    )
-    assert completed.returncode == 0, completed.stdout[-2000:]
-    return work / f"{DECK.stem}.dat"
-
-
 @pytest.fixture(scope="module")
 def step_route_dat(tmp_path_factory) -> Path:
     """The STEP route's .dat: solved now when ccx is there (about ten minutes), else the
@@ -47,7 +25,7 @@ def step_route_dat(tmp_path_factory) -> Path:
     ccx = find_ccx()
     if ccx is None:
         return COMMITTED_DAT
-    return solve(tmp_path_factory.mktemp("squeeze"), ccx)
+    return solve(DECK, tmp_path_factory.mktemp("squeeze"), ccx)
 
 
 @pytest.fixture(scope="module")
