@@ -246,8 +246,10 @@ The job's `squeeze.dat` is committed as `results/squeeze.dat`; the force curve c
 
 - the `out-73` `.dat` read with `force_curve.py` gives its published `force_deflection.csv`;
 - the STEP route reaches the full 10 mm squeeze, and both pads push with the same force;
-- the force per finger at 10 mm is within 5 % of `out-73`'s 4.8440 N (it prints the gap);
-- this README states that gap.
+- this README states the gap of the force per finger at 10 mm to `out-73`'s 4.8440 N (the test
+  prints it), gives the verdict on the 5 % threshold that matches the gap, and explains it in the
+  comparison section. A gap above 5 % is reported and explained, not a test failure
+  (spec #52).
 
 From this folder:
 

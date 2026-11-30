@@ -80,11 +80,12 @@ def test_both_fingers_push_with_the_same_force(step_route_dat):
     assert minus[-1][1] == pytest.approx(plus[-1][1], rel=0.01)
 
 
-def test_the_end_force_per_finger_is_within_5_percent_of_out_73(end_force_gap):
-    assert abs(end_force_gap) <= THRESHOLD
-
-
-def test_the_readme_states_the_end_force_gap(end_force_gap):
+def test_the_readme_states_the_end_force_gap_and_whether_it_is_within_5_percent(end_force_gap):
+    # A gap above 5 % is reported and explained, not a failure (spec #52); the README's
+    # verdict has to match the gap, and its comparison section has to explain it.
     readme = (STUDY / "README.md").read_text()
+    verdict = "inside" if abs(end_force_gap) <= THRESHOLD else "outside"
 
     assert f"{100 * end_force_gap:+.1f} %" in readme
+    assert f"{verdict} the 5 % threshold" in readme
+    assert "**Why the gap" in readme
