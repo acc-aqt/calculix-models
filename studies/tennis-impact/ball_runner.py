@@ -20,6 +20,7 @@ from ball_deck import (
 )
 from benchmark_parameters import BallMeshLevel, BallParameters
 from dat import CONTACT_ELEMENTS, TOTAL, History, NodalValues, read_printed_histories
+from frd import last_increment
 from runner import ENERGY_DRIFT_TOLERANCE, CcxError, GuardError, run_ccx
 
 PENETRATION_TOLERANCE = 0.25
@@ -41,6 +42,7 @@ class SqueezeResult:
     contact_time_increment: float
     safety_factor: float
     increments: int
+    """How many increments ccx ran."""
     forces: tuple[float, ...]
     """The fixed plate's total z-reaction in N at each printed time."""
     deformations: tuple[float, ...]
@@ -57,6 +59,7 @@ class SqueezeResult:
 class DropResult:
     mesh_level: BallMeshLevel
     increments: int
+    """How many increments ccx ran in the drop run."""
     wall_time: float
     """How long ccx took in s."""
     drop_speed: float
@@ -150,7 +153,7 @@ def squeeze_result(
         element_time_increment=deck.element_time_increment,
         contact_time_increment=deck.contact_time_increment,
         safety_factor=params.safety_factor,
-        increments=deck.increments,
+        increments=increments_run(dat),
         forces=forces,
         deformations=deformations,
         target_force=params.target_force,
@@ -193,7 +196,7 @@ def drop_result(
     contact_forces = [table[TOTAL][2] for _, table in forces]
     return DropResult(
         mesh_level=level,
-        increments=deck.increments,
+        increments=increments_run(dat),
         wall_time=wall_time,
         drop_speed=params.drop_speed,
         rebound_speed=rebound_speed(deck.ball.nodal_masses(), velocities),
@@ -287,6 +290,16 @@ def _check_penetration(penetration: float, tolerance: float, deck: DropDeck) -> 
             f"run, more than {PENETRATION_TOLERANCE:.0%} of the ball's surface element size "
             f"({tolerance:.2f} mm); is the penalty K = {deck.penalty:.3g} N/mm³ too soft?"
         )
+
+
+def increments_run(dat: Path) -> int:
+    """How many increments ccx ran, from the .frd it wrote beside the .dat. Raises CcxError
+    when that .frd has no frame."""
+    frd = dat.with_suffix(".frd")
+    increment = last_increment(frd) if frd.is_file() else None
+    if increment is None:
+        raise CcxError(f"ccx wrote no frame to {frd}, so its increments are unknown")
+    return increment
 
 
 def _z(table: dict[int, tuple[float, ...]]) -> float:

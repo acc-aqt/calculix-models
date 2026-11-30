@@ -1,6 +1,6 @@
 import pytest
 
-from frd import last_dataset, read_frd_datasets
+from frd import last_dataset, last_increment, read_frd_datasets
 
 FRD = """\
     1C
@@ -60,3 +60,17 @@ def test_last_frame_is_picked_by_its_cgx_dataset_number(datasets):
     assert last_dataset(datasets, "FORC") == 4
     with pytest.raises(ValueError, match="STRESS"):
         last_dataset(datasets, "STRESS")
+
+
+def test_last_increment_is_the_increment_of_the_last_written_frame(tmp_path):
+    path = tmp_path / "rest.frd"
+    path.write_text(FRD)
+
+    assert last_increment(path) == 116
+
+
+def test_a_frd_without_frames_has_no_last_increment(tmp_path):
+    path = tmp_path / "empty.frd"
+    path.write_text(FRD.split("    1PSTEP")[0] + " 9999\n")
+
+    assert last_increment(path) is None

@@ -165,6 +165,20 @@ def drop_force_dat():
     return "\n".join(tables) + "\n"
 
 
+FAKE_INCREMENTS = {"squeeze": 6000, "drop": 400, "dropforce": 400}
+"""The increments the fake ccx claims to have run, in the .frd it writes for each job."""
+
+
+def increments_frd(increments):
+    """A .frd as ccx writes it, its last frame written at increment `increments`."""
+    return (
+        "    1C\n"
+        f"    1PSTEP                         1  {increments:>10}           1\n"
+        "  100CL  101 1.00000E-03           0                     1    1           1\n"
+        " 9999\n"
+    )
+
+
 def fake_stage2_ccx(tmp_path, deformation_at_80_n=6.5, peak_force=120.0, energy_lost=0.0):
     """A ccx that copies each level's squeeze or drop .dat into the job directory, picking it by
     the level's directory name and the job name."""
@@ -176,8 +190,14 @@ def fake_stage2_ccx(tmp_path, deformation_at_80_n=6.5, peak_force=120.0, energy_
         )
         (source / f"{level.name}-drop.dat").write_text(drop_dat(level, energy_lost))
         (source / f"{level.name}-dropforce.dat").write_text(drop_force_dat())
+        for job, increments in FAKE_INCREMENTS.items():
+            (source / f"{level.name}-{job}.frd").write_text(increments_frd(increments))
     level = '$(basename "$(dirname "$PWD")")'
-    return fake_ccx(tmp_path, f"cp {source}/{level}-$2.dat $2.dat; echo ' Job finished'")
+    return fake_ccx(
+        tmp_path,
+        f"cp {source}/{level}-$2.dat $2.dat; cp {source}/{level}-$2.frd $2.frd; "
+        "echo ' Job finished'",
+    )
 
 
 def test_all_three_levels_inside_the_band_pass_with_exit_code_0(tmp_path, capsys):
@@ -195,6 +215,10 @@ def test_all_three_levels_inside_the_band_pass_with_exit_code_0(tmp_path, capsys
             re.MULTILINE,
         )
     assert "| Verdict | **PASS** |" in text
+    # The increments are the ones ccx ran, from its .frd, not the planned step time over Δt.
+    assert re.search(r"^\| fine \| squeeze \| 6000 \| \d+\.\d \|$", text, re.MULTILINE)
+    assert re.search(r"^\| fine \| drop \| 400 \| \d+\.\d \|$", text, re.MULTILINE)
+    assert re.search(r"^\| fine \| 12 \| .* \| 6000 \|$", text, re.MULTILINE)
     assert "Verdict: PASS" in capsys.readouterr().out
 
 

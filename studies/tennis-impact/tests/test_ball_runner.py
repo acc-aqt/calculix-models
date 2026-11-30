@@ -40,7 +40,7 @@ def test_coarse_drop_reports_its_contact_time_peak_force_and_cost(coarse_drop):
     # Prototype: 3.49 ms on the plate and a peak of 479 N, in 470 increments.
     assert 3e-3 < coarse_drop.contact_time < 4e-3
     assert 400 < coarse_drop.peak_force < 560
-    assert coarse_drop.increments == pytest.approx(470, abs=5)
+    assert coarse_drop.increments == 470
     assert coarse_drop.wall_time > 0
 
 

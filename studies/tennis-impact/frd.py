@@ -14,6 +14,7 @@ _ID = slice(3, 13)
 _FIELD_START = 13
 _FIELD_WIDTH = 12
 _TIME_HEADER = "  100C"
+_STEP_HEADER = "    1PSTEP"
 
 
 @dataclass(frozen=True)
@@ -41,6 +42,18 @@ def read_frd_datasets(path: Path) -> list[Dataset]:
             elif line.startswith(" -3"):
                 values = None
     return datasets
+
+
+def last_increment(path: Path) -> int | None:
+    """The increment at which ccx wrote the .frd's last frame, from the frame's 1PSTEP record;
+    None when it has no frame. ccx writes a frame at the step's last increment whatever the
+    output frequency, so this is how many increments a one-step run took."""
+    increment = None
+    with path.open() as f:
+        for line in f:
+            if line.startswith(_STEP_HEADER):
+                increment = int(line.split()[2])
+    return increment
 
 
 def first_dataset(datasets: list[Dataset], name: str) -> int:
