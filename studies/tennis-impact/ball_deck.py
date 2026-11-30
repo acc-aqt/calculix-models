@@ -9,6 +9,7 @@ is a master of a node-to-surface penalty contact with the ball's surface nodes a
 
 import math
 from dataclasses import dataclass, replace
+from typing import NamedTuple
 
 from ball import (
     BALL_ELEMENTS,
@@ -185,8 +186,8 @@ def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> Squee
     increments = math.ceil(step_time / model.time_increment)
     frequency = max(1, increments // OUTPUT_FRAMES)
     slabs = [
-        (FIXED_PLATE, -params.radius - PLATE_THICKNESS, "S2"),
-        (PUSHING_PLATE, params.radius, "S1"),
+        _Slab(FIXED_PLATE, bottom=-params.radius - PLATE_THICKNESS, ball_side_face="S2"),
+        _Slab(PUSHING_PLATE, bottom=params.radius, ball_side_face="S1"),
     ]
     plates = _Plates(params.radius, model.ball, slabs)
     lines = [
@@ -244,7 +245,8 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
     increments = math.ceil(step_time / model.time_increment)
     frequency = max(1, increments // DROP_OUTPUT_FRAMES)
     plate_bottom = -params.radius - DROP_GAP - PLATE_THICKNESS
-    plates = _Plates(params.radius, model.ball, [(FIXED_PLATE, plate_bottom, "S2")])
+    slab = _Slab(FIXED_PLATE, bottom=plate_bottom, ball_side_face="S2")
+    plates = _Plates(params.radius, model.ball, [slab])
     setup = [
         "*HEADING",
         "Tennis impact stage 2, ball drop run",
@@ -285,22 +287,31 @@ def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck
     )
 
 
+class _Slab(NamedTuple):
+    name: str
+    """The plate's node set name."""
+    bottom: float
+    """The z of its bottom face in mm."""
+    ball_side_face: str
+    """The face label of its side towards the ball: S2 for a plate under the ball, S1 for one
+    over it."""
+
+
 class _Plates:
-    """Square C3D8 slabs numbered after the ball, each given as (name, the z of its bottom, the
-    face label of its ball side): S2 for a plate under the ball, S1 for one over it.
+    """Square C3D8 slabs numbered after the ball.
 
     Every plate node is prescribed, so the plates' material never acts. It is a soft one all
     the same: ccx 2.24 checks every solid element's stable increment against Δt and mass-scales
     the ones below it, and steel plates got mass-scaled, which made the run slower."""
 
-    def __init__(self, radius: float, ball: Ball, slabs: list[tuple[str, float, str]]):
+    def __init__(self, radius: float, ball: Ball, slabs: list[_Slab]):
         self.radius = radius
         self.next_node, self.next_element = max(ball.nodes) + 1, max(ball.elements) + 1
         self.first_element = self.next_element
         self.lines: list[str] = []
         self.node_sets: dict[str, tuple[int, ...]] = {}
-        for name, bottom, ball_side_face in slabs:
-            self._slab(name, bottom, ball_side_face)
+        for slab in slabs:
+            self._slab(slab)
 
     @property
     def elements(self) -> tuple[int, ...]:
@@ -317,7 +328,7 @@ class _Plates:
             "*SOLID SECTION, ELSET=PLATES, MATERIAL=PLATE",
         ]
 
-    def _slab(self, name: str, bottom: float, ball_side_face: str) -> None:
+    def _slab(self, slab: _Slab) -> None:
         n, half = PLATE_ELEMENTS, PLATE_HALF_WIDTH * self.radius
         ids = {}
         node_lines = ["*NODE"]
@@ -326,7 +337,7 @@ class _Plates:
             x, y = (half * (2 * q / n - 1) for q in (i, j))
             node_lines.append(
                 f"{self.next_node}, {x:{_NUMBER}}, {y:{_NUMBER}}, "
-                f"{bottom + k * PLATE_THICKNESS:{_NUMBER}}"
+                f"{slab.bottom + k * PLATE_THICKNESS:{_NUMBER}}"
             )
             self.next_node += 1
         element_lines = ["*ELEMENT, TYPE=C3D8, ELSET=PLATES"]
@@ -335,15 +346,15 @@ class _Plates:
             corners = [(i, j, 0), (i + 1, j, 0), (i + 1, j + 1, 0), (i, j + 1, 0)]
             corners += [(a, b, 1) for a, b, _ in corners]
             element_lines.append(f"{self.next_element}, " + ", ".join(str(ids[c]) for c in corners))
-            faces.append(f"{self.next_element}, {ball_side_face}")
+            faces.append(f"{self.next_element}, {slab.ball_side_face}")
             self.next_element += 1
-        self.node_sets[name] = tuple(ids.values())
+        self.node_sets[slab.name] = tuple(ids.values())
         self.lines += [
             *node_lines,
             *element_lines,
-            f"*NSET, NSET={name}",
+            f"*NSET, NSET={slab.name}",
             *(", ".join(map(str, list(ids.values())[s : s + 16]))
               for s in range(0, len(ids), 16)),
-            f"*SURFACE, NAME={name}FACES",
+            f"*SURFACE, NAME={slab.name}FACES",
             *faces,
         ]  # fmt: skip
