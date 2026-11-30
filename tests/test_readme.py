@@ -28,7 +28,7 @@ def model_folders() -> set[str]:
         f"{tier}/{folder.name}"
         for tier in ("benchmarks", "studies")
         for folder in (ROOT / tier).iterdir()
-        if folder.is_dir()
+        if (folder / "README.md").is_file()
     }
 
 
