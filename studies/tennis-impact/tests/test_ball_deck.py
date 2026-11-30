@@ -1,9 +1,10 @@
+import math
 import re
 from dataclasses import replace
 
 import pytest
 
-from ball_deck import generate_squeeze_deck
+from ball_deck import generate_drop_deck, generate_squeeze_deck
 from benchmark_parameters import BALL, BALL_COARSE, BALL_MESH_LEVELS
 
 
@@ -54,6 +55,73 @@ def test_contact_limit_takes_the_surface_nodes_masses_lumped_by_diagonal_scaling
     for level in BALL_MESH_LEVELS:
         masses = generate_squeeze_deck(BALL, level).ball.nodal_masses()
         assert sum(masses.values()) == pytest.approx(57.7e-6, rel=1e-9)
+
+
+@pytest.fixture(scope="module")
+def coarse_drop():
+    return generate_drop_deck(BALL, BALL_COARSE)
+
+
+def deck_nodes(text):
+    """Every *NODE line of a deck as {id: (x, y, z)}."""
+    nodes, in_nodes = {}, False
+    for line in text.splitlines():
+        if line.startswith("*"):
+            in_nodes = line == "*NODE"
+        elif in_nodes:
+            nid, *xyz = line.split(",")
+            nodes[int(nid)] = tuple(float(c) for c in xyz)
+    return nodes
+
+
+def test_drop_deck_throws_the_ball_at_7_05_m_s_onto_one_fixed_plate_without_gravity(coarse_drop):
+    text = coarse_drop.text
+    assert set(re.findall(r"^\*ELEMENT, TYPE=(\w+)", text, re.MULTILINE)) == {"C3D8"}
+    pairs = re.findall(r"^\*CONTACT PAIR, .*\n(.*)$", text, re.MULTILINE)
+    assert pairs == ["BALLFACES, FIXEDFACES"]
+    assert "*INITIAL CONDITIONS, TYPE=VELOCITY\nBALLN, 3, -7.050000000000e+03\n" in text
+    assert "GRAV" not in text
+    assert "*AMPLITUDE" not in text
+    assert text.count("*STEP") == 1
+    assert "*STEP, NLGEOM" in text
+    assert "*DYNAMIC, EXPLICIT, DIRECT" in text
+    assert "FIXED, 1, 3" in text
+
+
+def test_drop_deck_starts_the_ball_1_mm_above_the_plate(coarse_drop):
+    nodes = deck_nodes(coarse_drop.text)
+    lowest_ball = min(nodes[n][2] for n in coarse_drop.ball.nodes)
+    plate_top = max(nodes[n][2] for n in coarse_drop.plate_nodes["FIXED"])
+
+    assert lowest_ball - plate_top == pytest.approx(1.0)
+    assert coarse_drop.gap == 1.0
+
+
+def test_drop_run_lasts_the_flight_over_the_gap_and_twice_the_hertz_contact_time(coarse_drop):
+    # Hertz for a sphere on a rigid plate, t = 2.868 · (m² / (R · E*² · v))^(1/5) with
+    # E* = E / (1 − ν²): 3.875 ms for the calibrated ball at 7.05 m/s.
+    assert coarse_drop.hertz_contact_time == pytest.approx(3.875e-3, rel=2e-3)
+    flight = 1.0 / 7050.0
+    assert coarse_drop.step_time == pytest.approx(flight + 2 * coarse_drop.hertz_contact_time)
+
+
+def test_drop_deck_prints_what_the_guards_need_about_100_times(coarse_drop):
+    text = coarse_drop.text
+    frequency = coarse_drop.output_interval / coarse_drop.time_increment
+    # The frequency is the increments // 100, so between 100 and 200 frames.
+    assert 100 <= coarse_drop.step_time / coarse_drop.output_interval < 200
+    f = round(frequency)
+    assert f"*NODE PRINT, NSET=FIXED, FREQUENCY={f}, TOTALS=ONLY\nRF\n" in text
+    assert f"*EL PRINT, ELSET=BALL, FREQUENCY={f}, TOTALS=ONLY\nELSE\n" in text
+    assert f"*CONTACT PRINT, FREQUENCY={f}\nCDIS\n" in text
+    assert f"*NODE PRINT, NSET=BALLN, FREQUENCY={f}\nV\n" in text
+
+
+def test_drop_deck_shares_the_squeeze_deck_s_ball_and_time_increment(coarse_deck, coarse_drop):
+    assert coarse_drop.penalty == coarse_deck.penalty
+    assert coarse_drop.time_increment == coarse_deck.time_increment
+    assert coarse_drop.critical_time_increment == coarse_deck.critical_time_increment
+    assert coarse_drop.increments == math.ceil(coarse_drop.step_time / coarse_drop.time_increment)
 
 
 def test_a_stiffer_penalty_gives_a_smaller_critical_time_increment():

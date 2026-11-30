@@ -1,15 +1,18 @@
-"""CalculiX input deck for the stage-2 squeeze run: the ball between two C3D8 plates.
+"""CalculiX input decks for the stage-2 ball runs: the squeeze run and the drop run.
 
-The ball's centre is at the origin. The fixed plate lies under it and touches its pole, every
-node fixed; the pushing plate lies over it and touches its top pole, and moves down in z
-through an *AMPLITUDE ramp, slowly, over many squeeze periods. Both plates are masters of a
-node-to-surface penalty contact with the ball's surface nodes as slaves.
+The ball's centre is at the origin. In the squeeze run the fixed plate lies under it and
+touches its pole, every node fixed; the pushing plate lies over it and touches its top pole,
+and moves down in z through an *AMPLITUDE ramp, slowly, over many squeeze periods. In the drop
+run the ball starts just above the fixed plate, moving down at the ITF drop speed. Every plate
+is a master of a node-to-surface penalty contact with the ball's surface nodes as slaves.
 """
 
 import math
 from dataclasses import dataclass
 
 from ball import (
+    BALL_ELEMENTS,
+    BALL_NODES,
     BALL_SURFACE,
     BALL_SURFACE_NODES,
     Ball,
@@ -18,6 +21,7 @@ from ball import (
     contact_time_increment,
     element_time_increment,
     generate_ball,
+    hertz_contact_time,
     penalty_stiffness,
     rubber,
 )
@@ -25,6 +29,8 @@ from benchmark_parameters import BallMeshLevel, BallParameters
 
 SQUEEZE = "squeeze"
 """The ccx job name of the squeeze run."""
+DROP = "drop"
+"""The ccx job name of the drop run."""
 FIXED_PLATE = "FIXED"
 PUSHING_PLATE = "PUSHER"
 RAMP = "RAMP"
@@ -43,34 +49,35 @@ OUTPUT_FRAMES = 200
 points. ccx 2.24 keeps one output frequency for every *NODE PRINT and *NODE FILE card, so the
 .frd holds only the ball's surface nodes: every node of the fine ball at every frame would be
 about 150 MB."""
+DROP_GAP = 1.0
+"""How far in mm the ball's pole starts above the fixed plate: 0.14 ms of flight."""
+DROP_OUTPUT_FRAMES = 100
+"""About how many times the drop run prints its results. The kinetic energy needs the velocity
+of every ball node at every frame, about 50 MB of .dat on the fine ball."""
 
 _NUMBER = ".12e"
 """ccx reads at most 20 characters per number and silently cuts a longer one."""
 
 
 @dataclass(frozen=True)
-class SqueezeDeck:
+class BallDeck:
+    """What the squeeze and drop decks share: the ball, its contact and its time increment."""
+
     text: str
     ball: Ball
     material: Rubber
     penalty: float
     """K in N/mm³ of the linear pressure-overclosure contact."""
     plate_nodes: dict[str, tuple[int, ...]]
-    """The nodes of FIXED_PLATE and PUSHING_PLATE."""
+    """The nodes of each plate, by its node set name."""
     element_time_increment: float
     """The ball's elements' limit in s."""
     contact_time_increment: float
     """The contact springs' limit in s."""
     time_increment: float
     """Δt in s, the safety factor times the critical time increment."""
-    squeeze_period: float
-    """2π·√(m / k) in s, the ball's mass on its Hertz squeeze stiffness k = 1.5·F/d at the
-    target: the slowest motion of the squeezed ball."""
-    plate_travel: float
-    """How far the pushing plate moves down in mm, linearly over the whole step."""
     step_time: float
     output_interval: float
-    run: str = SQUEEZE
 
     @property
     def critical_time_increment(self) -> float:
@@ -90,37 +97,42 @@ class SqueezeDeck:
         return len(self.ball.elements)
 
 
+@dataclass(frozen=True)
+class SqueezeDeck(BallDeck):
+    squeeze_period: float
+    """2π·√(m / k) in s, the ball's mass on its Hertz squeeze stiffness k = 1.5·F/d at the
+    target: the slowest motion of the squeezed ball."""
+    plate_travel: float
+    """How far the pushing plate moves down in mm, linearly over the whole step."""
+    run: str = SQUEEZE
+
+
+@dataclass(frozen=True)
+class DropDeck(BallDeck):
+    gap: float
+    """How far in mm the ball's pole starts above the fixed plate."""
+    hertz_contact_time: float
+    """Hertz's estimate in s of how long the ball stays on the plate."""
+    run: str = DROP
+
+
 def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> SqueezeDeck:
-    ball = generate_ball(params, level)
-    material = rubber(params, ball)
-    penalty = penalty_stiffness(params, ball, material)
-    element_limit = element_time_increment(ball, material)
-    contact_limit = contact_time_increment(ball.nodal_masses(), ball.surface_areas(), penalty)
-    time_increment = params.safety_factor * min(element_limit, contact_limit)
+    model = _BallModel.of(params, level)
     stiffness = 1.5 * params.target_force / params.target_deformation
     period = 2 * math.pi * math.sqrt(params.mass / stiffness)
     step_time = params.squeeze_periods * period
     travel = params.squeeze_depth * params.target_deformation
-    increments = math.ceil(step_time / time_increment)
+    increments = math.ceil(step_time / model.time_increment)
     frequency = max(1, increments // OUTPUT_FRAMES)
-    plates = _Plates(params.radius, first_node=max(ball.nodes) + 1,
-                     first_element=max(ball.elements) + 1)  # fmt: skip
+    slabs = [
+        (FIXED_PLATE, -params.radius - PLATE_THICKNESS, "S2"),
+        (PUSHING_PLATE, params.radius, "S1"),
+    ]
+    plates = _Plates(params.radius, model.ball, slabs)
     lines = [
         "*HEADING",
         "Tennis impact stage 2, ball squeeze run",
-        *ball_cards(ball, material, _NUMBER),
-        *plates.cards(),
-        "*SURFACE INTERACTION, NAME=BALLCONTACT",
-        "*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR",
-        f"{penalty:{_NUMBER}}, {CONTACT_TENSION:{_NUMBER}}",
-        *(
-            line
-            for plate in (FIXED_PLATE, PUSHING_PLATE)
-            for line in (
-                "*CONTACT PAIR, INTERACTION=BALLCONTACT, TYPE=NODE TO SURFACE",
-                f"{BALL_SURFACE}, {plate}FACES",
-            )
-        ),
+        *model.cards(plates),
         "*BOUNDARY",
         f"{FIXED_PLATE}, 1, 3",
         f"{PUSHING_PLATE}, 1, 2",
@@ -128,7 +140,7 @@ def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> Squee
         f"0.0, 0.0, {step_time:{_NUMBER}}, 1.0",
         f"*STEP, NLGEOM, INC={increments + 100}",
         "*DYNAMIC, EXPLICIT, DIRECT",
-        f"{time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
+        f"{model.time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
         f"*BOUNDARY, AMPLITUDE={RAMP}",
         f"{PUSHING_PLATE}, 3, 3, {-travel:{_NUMBER}}",
         f"*NODE FILE, NSET={BALL_SURFACE_NODES}, FREQUENCY={frequency}",
@@ -142,34 +154,136 @@ def generate_squeeze_deck(params: BallParameters, level: BallMeshLevel) -> Squee
     ]
     return SqueezeDeck(
         text="\n".join(lines) + "\n",
-        ball=ball,
-        material=material,
-        penalty=penalty,
         plate_nodes=plates.node_sets,
-        element_time_increment=element_limit,
-        contact_time_increment=contact_limit,
-        time_increment=time_increment,
+        step_time=step_time,
+        output_interval=frequency * model.time_increment,
         squeeze_period=period,
         plate_travel=travel,
-        step_time=step_time,
-        output_interval=frequency * time_increment,
+        **model.deck_fields(),
     )
 
 
+def generate_drop_deck(params: BallParameters, level: BallMeshLevel) -> DropDeck:
+    """The ball, its centre at the origin, starts DROP_GAP above the fixed plate at the drop
+    speed and runs for the flight over the gap and twice Hertz's contact time, long enough to
+    leave the plate again. There is no gravity."""
+    model = _BallModel.of(params, level)
+    contact_time = hertz_contact_time(
+        params.radius,
+        params.poisson_ratio,
+        model.material.youngs_modulus,
+        params.mass,
+        params.drop_speed,
+    )
+    step_time = DROP_GAP / params.drop_speed + 2 * contact_time
+    increments = math.ceil(step_time / model.time_increment)
+    frequency = max(1, increments // DROP_OUTPUT_FRAMES)
+    plate_bottom = -params.radius - DROP_GAP - PLATE_THICKNESS
+    plates = _Plates(params.radius, model.ball, [(FIXED_PLATE, plate_bottom, "S2")])
+    lines = [
+        "*HEADING",
+        "Tennis impact stage 2, ball drop run",
+        *model.cards(plates),
+        "*BOUNDARY",
+        f"{FIXED_PLATE}, 1, 3",
+        "*INITIAL CONDITIONS, TYPE=VELOCITY",
+        f"{BALL_NODES}, 3, {-params.drop_speed:{_NUMBER}}",
+        f"*STEP, NLGEOM, INC={increments + 100}",
+        "*DYNAMIC, EXPLICIT, DIRECT",
+        f"{model.time_increment:{_NUMBER}}, {step_time:{_NUMBER}}",
+        f"*NODE PRINT, NSET={FIXED_PLATE}, FREQUENCY={frequency}, TOTALS=ONLY",
+        "RF",
+        f"*EL PRINT, ELSET={BALL_ELEMENTS}, FREQUENCY={frequency}, TOTALS=ONLY",
+        "ELSE",
+        f"*CONTACT PRINT, FREQUENCY={frequency}",
+        "CDIS",
+        f"*NODE PRINT, NSET={BALL_NODES}, FREQUENCY={frequency}",
+        "V",
+        "*END STEP",
+    ]
+    return DropDeck(
+        text="\n".join(lines) + "\n",
+        plate_nodes=plates.node_sets,
+        step_time=step_time,
+        output_interval=frequency * model.time_increment,
+        gap=DROP_GAP,
+        hertz_contact_time=contact_time,
+        **model.deck_fields(),
+    )
+
+
+@dataclass(frozen=True)
+class _BallModel:
+    """The ball at the origin, its rubber, its penalty contact and the time increment they
+    allow."""
+
+    ball: Ball
+    material: Rubber
+    penalty: float
+    element_time_increment: float
+    contact_time_increment: float
+    time_increment: float
+
+    @classmethod
+    def of(cls, params: BallParameters, level: BallMeshLevel) -> "_BallModel":
+        ball = generate_ball(params, level)
+        material = rubber(params, ball)
+        penalty = penalty_stiffness(params, ball, material)
+        element_limit = element_time_increment(ball, material)
+        contact_limit = contact_time_increment(ball.nodal_masses(), ball.surface_areas(), penalty)
+        return cls(
+            ball=ball,
+            material=material,
+            penalty=penalty,
+            element_time_increment=element_limit,
+            contact_time_increment=contact_limit,
+            time_increment=params.safety_factor * min(element_limit, contact_limit),
+        )
+
+    def cards(self, plates: "_Plates") -> list[str]:
+        """The ball, the plates and a node-to-surface penalty contact pair with each plate."""
+        return [
+            *ball_cards(self.ball, self.material, _NUMBER),
+            *plates.cards(),
+            "*SURFACE INTERACTION, NAME=BALLCONTACT",
+            "*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR",
+            f"{self.penalty:{_NUMBER}}, {CONTACT_TENSION:{_NUMBER}}",
+            *(
+                line
+                for plate in plates.node_sets
+                for line in (
+                    "*CONTACT PAIR, INTERACTION=BALLCONTACT, TYPE=NODE TO SURFACE",
+                    f"{BALL_SURFACE}, {plate}FACES",
+                )
+            ),
+        ]
+
+    def deck_fields(self) -> dict:
+        return {
+            "ball": self.ball,
+            "material": self.material,
+            "penalty": self.penalty,
+            "element_time_increment": self.element_time_increment,
+            "contact_time_increment": self.contact_time_increment,
+            "time_increment": self.time_increment,
+        }
+
+
 class _Plates:
-    """Two square C3D8 slabs, one under the ball touching z = −R and one over it touching z = R.
+    """Square C3D8 slabs numbered after the ball, each given as (name, the z of its bottom, the
+    face label of its ball side): S2 for a plate under the ball, S1 for one over it.
 
     Every plate node is prescribed, so the plates' material never acts. It is a soft one all
     the same: ccx 2.24 checks every solid element's stable increment against Δt and mass-scales
     the ones below it, and steel plates got mass-scaled, which made the run slower."""
 
-    def __init__(self, radius: float, first_node: int, first_element: int):
+    def __init__(self, radius: float, ball: Ball, slabs: list[tuple[str, float, str]]):
         self.radius = radius
-        self.next_node, self.next_element = first_node, first_element
+        self.next_node, self.next_element = max(ball.nodes) + 1, max(ball.elements) + 1
         self.lines: list[str] = []
         self.node_sets: dict[str, tuple[int, ...]] = {}
-        self._slab(FIXED_PLATE, -radius - PLATE_THICKNESS, ball_side_face="S2")
-        self._slab(PUSHING_PLATE, radius, ball_side_face="S1")
+        for name, bottom, ball_side_face in slabs:
+            self._slab(name, bottom, ball_side_face)
 
     def cards(self) -> list[str]:
         return [

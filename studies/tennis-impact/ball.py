@@ -325,6 +325,17 @@ def _characteristic_length(points: np.ndarray) -> float:
     return _volume(points) / largest
 
 
+def hertz_contact_time(
+    radius: float, poisson_ratio: float, youngs_modulus: float, mass: float, speed: float
+) -> float:
+    """How long in s an elastic sphere stays on a rigid plate it hits at `speed`, by Hertz:
+    t = 2.94 · α / v, α = (15 m v² / (16 E* √R))^(2/5) the largest compression and
+    E* = E / (1 − ν²)."""
+    contact_modulus = youngs_modulus / (1 - poisson_ratio**2)
+    compression = (15 * mass * speed**2 / (16 * contact_modulus * math.sqrt(radius))) ** 0.4
+    return 2.94 * compression / speed
+
+
 def hertz_modulus(radius: float, poisson_ratio: float, force: float, deformation: float) -> float:
     """Young's modulus in MPa at which two rigid plates squeezing a solid elastic sphere by
     `deformation` in total need `force`, by Hertz: each contact closes by d/2, so
