@@ -1,4 +1,4 @@
-read ../cap.inp inp
+read cap.inp inp
 rot y
 rot r 30
 rot u 25

@@ -5,4 +5,7 @@
 trial/
 
 # cgx output when a render script is run by hand
-cgx/hcpy_*.png
+hcpy_*.png
+
+# Solver results too large to commit (the squeeze .frd is about 300 MB); results/squeeze.dat is committed
+results/*.frd

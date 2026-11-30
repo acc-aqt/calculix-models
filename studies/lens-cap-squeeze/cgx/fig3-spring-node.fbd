@@ -1,4 +1,4 @@
-read ../cap.inp inp
+read cap.inp inp
 seta spring n 4001
 rot y
 rot d 70
