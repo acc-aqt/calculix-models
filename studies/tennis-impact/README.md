@@ -1,11 +1,13 @@
-# Tennis impact stage 1: string bed benchmark
+# Tennis impact stage 1: string bed study
 
 A pre-tensioned racket string bed, solved in explicit time with CalculiX `ccx` 2.24
-(`*DYNAMIC, EXPLICIT`) and checked against a tension-net reference: a small numpy model of the
-same string bed that doesn't use `ccx`. It is the first explicit-dynamics benchmark in this
-repo. The others are static solves. This one has to deal with the critical time increment,
-ramped loads and energy balance, and the sections below explain each of these choices. It is
-stage 1 of 4 of the tennis-impact benchmark; see
+(`*DYNAMIC, EXPLICIT`). This is a study, not a benchmark: it is built around an engineering
+question of its own, a tennis ball hitting a stringed racket, and the full impact has no known
+answer to check against. Stage 1 has a verification step instead: the string bed is checked
+against a tension-net reference, a small numpy model of the same string bed that doesn't use
+`ccx`. It is the first explicit-dynamics model in this repo; the benchmarks are static solves.
+This one has to deal with the critical time increment, ramped loads and energy balance, and the
+sections below explain each of these choices. It is stage 1 of 4 of the tennis-impact study; see
 [issue #39](https://github.com/acc-aqt/test-calculix-mpc/issues/39) for the full spec and
 [ADR 0005](../../docs/adr/0005-string-bed-as-springa-chains.md) for why the strings are spring
 chains and not trusses.
@@ -13,7 +15,7 @@ chains and not trusses.
 ## The model
 
 - **Units.** N, mm, s, tonne (t), MPa, so densities are in t/mm³. Unlike the static benchmarks,
-  this one has mass, so the tonne matters: 1 N = 1 t·mm/s².
+  this study has mass, so the tonne matters: 1 N = 1 t·mm/s².
 - **String bed.** 16 main strings along the head's long axis (x) and 19 cross strings along y,
   each set evenly spaced across an elliptical head with semi-axes 165 mm (x) and 124 mm (y), in
   the z = 0 plane. Main and cross strings share a node at every crossing, so the string bed
@@ -121,7 +123,7 @@ ends, with no node line ([FIGURES.md](FIGURES.md), figure 4).*
 ### Sanity guards and the broken variants that trip them
 
 A quietly wrong explicit run can still produce a plausible frequency, so two sanity guards check
-every run and stop the benchmark with exit code 2 and no report:
+every run and stop `benchmark.py` with exit code 2 and no report:
 
 - **Tension guard (rest run).** The rest run applies no load for 3 reference periods. Every
   clamped-end tension, |RF| printed to the `.dat`, must stay within 0.5 % of T₀ at every printed
@@ -148,13 +150,14 @@ From the committed [REPORT.md](REPORT.md) (ccx 2.24, all three levels):
 | medium | 0.0000 | 26.54 | 26.54 | +0.0004 | 776.86 | 776.86 | +0.0002 | 777.08 | 0.0000 |
 | fine | 0.0000 | 26.54 | 26.54 | +0.0006 | 777.04 | 777.04 | +0.0002 | 777.08 | 0.0000 |
 
-The verdict is **PASS**: on every level the centre stiffness is within ±2 % and the frequency
-within ±1 % of the tension-net reference at the same discretisation. There is no verdict unless
-all three levels were run. The **Fine reference frequency** (the "f fine reference" column) is
-the reference at 8 segments per bay, for information only. The gap between f and it is mostly
-the level's discretisation error, while the f error is the solver's. Published measurements put
-real string beds at roughly 500–600 Hz. That range is a plausibility check for information only,
-not part of the verdict.
+The tension-net check is the study's verification step, and its verdict is **PASS**: on every
+level the centre stiffness is within ±2 % and the frequency within ±1 % of the tension-net
+reference at the same discretisation. There is no verdict unless all three levels were run.
+The **Fine reference frequency** (the "f fine reference" column) is the reference at 8 segments
+per bay, for information only. The gap between f and it is mostly the level's discretisation
+error, while the f error is the solver's. Published measurements put real string beds at
+roughly 500–600 Hz. That range is a plausibility check for information only, not part of the
+verdict.
 
 The reference itself is checked on a single string. There it reproduces δ = FL/4T for a centre
 load and f₁ = (1/2L)·√(T/μ) once the string has enough segments (`tests/test_reference.py`). In
@@ -190,10 +193,11 @@ Two smaller ones from the deck generator:
 
 ## Setup
 
-The tennis-impact benchmark uses the same micromamba environment, `calculix-bench`, as the other
+The tennis-impact study uses the same micromamba environment, `calculix-bench`, as the
 benchmarks; its `environment.yml` is identical. If you already set it up, there is nothing to
-install. Otherwise follow the IPE 200 README's [Setup](../ibeam-cantilever/README.md#setup)
-(install micromamba with Homebrew), then create the environment from this folder:
+install. Otherwise follow the IPE 200 README's
+[Setup](../../benchmarks/ibeam-cantilever/README.md#setup) (install micromamba with Homebrew),
+then create the environment from this folder:
 
 ```sh
 export MAMBA_ROOT_PREFIX="$HOME/micromamba"
@@ -214,13 +218,13 @@ micromamba run -p "$HOME/micromamba/envs/calculix-bench" pytest
 micromamba run -p "$HOME/micromamba/envs/calculix-bench" ruff check
 ```
 
-Configuration for both is in `pyproject.toml`, the same as for the other benchmarks. The
+Configuration for both is in `pyproject.toml`, the same as for the benchmarks. The
 end-to-end tests run the real `ccx`, mostly on the coarse level and once on all three levels
 (about 8 minutes in total, most of it the fine level). They are skipped with a message when `ccx` isn't
 found. `tests/test_readme.py` checks that the results quoted above match the committed
 `REPORT.md`, so regenerating the report means updating this README too.
 
-## Running the benchmark
+## Running the study
 
 From this folder:
 
@@ -249,7 +253,7 @@ writes no report.
 The figures and their captions are on [FIGURES.md](FIGURES.md): the bed, the clamped-end
 reactions and the displacement after the rest run, the initial velocity and a peak of the free
 vibration, and the bed during the quasi-static hold, each for all three levels side by side.
-Unlike the other benchmarks, they are cgx renders. To regenerate them, run the benchmark first
+Unlike the benchmarks' figures, they are cgx renders. To regenerate them, run the study first
 (it leaves the solver output in `work/`) and then the figures command, from this folder:
 
 ```sh
