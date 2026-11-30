@@ -334,7 +334,7 @@ A 10-node tetrahedron whose mid-side nodes are the midpoints of its edges, not p
 _Avoid_: Linear-geometry tet, subparametric element
 
 **Finger pad**:
-A rigid body with a face curved in z (radius 10 mm), 15 mm tall and 24 mm wide, that stands for a fingertip and presses the outer wall `S_F3` through frictional contact (μ = 0.5). The STEP route has one at +x and one at −x; `out-73` has half of one and symmetry planes.
+A rigid body with a face curved in z (radius 10 mm), 15 mm tall and 24 mm wide, that stands for a fingertip and presses the outer wall `S_F3` through frictional contact (μ = 0.5). The whole-cap STEP route has one at +x and one at −x; `out-73` and the quarter model have half of one and symmetry planes.
 _Avoid_: Finger, indenter, platen
 
 **Squeeze**:
@@ -342,12 +342,20 @@ The reduction of the cap's outer diameter between the pads: twice the pad travel
 _Avoid_: Deflection, compression, travel (travel is one pad's motion)
 
 **Finger force**:
-The force one finger pushes with: the x reaction at its pad's reference node, doubled in `out-73` because its pad is half a finger. Read from the `.dat` file by `force_curve.py`, with the rules of `force_deflection.py`.
+The force one finger pushes with: the x reaction at its pad's reference node, doubled in `out-73` and the quarter model because their pad is half a finger. Read from the `.dat` file by `force_curve.py`, with the rules of `force_deflection.py`.
 _Avoid_: Squeeze force, reaction, load
 
 **out-73**:
 The hand-scripted reference run in `lens-cap-design/fea/out-73`: a quarter of the cap in C3D20R hexahedra meshed with cgx, with symmetry planes at x = 0 and y = 0. Its `.dat` file is copied to `reference/out-73-squeeze.dat`.
 _Avoid_: Hex model, reference solution, baseline
+
+**Quarter model**:
+The STEP route on a quarter of the cap (x ≥ 0, y ≥ 0), as `out-73` is: `cad_mesh` cuts the part with `cut_planes` before meshing, the cut faces get symmetry conditions, one soft z spring holds the floor centre, and half a pad presses the outer wall. It costs about a quarter of the whole cap, which makes a size-1 mesh affordable.
+_Avoid_: Symmetry model, reduced model
+
+**Cut face**:
+A face `cad_mesh` makes where a cut plane meets the part, marked `"cut": true` in the face table, with its own `N_F<n>` and `S_F<n>`. In the quarter model, F3 (x = 0) is fixed in x and F2 (y = 0) in y. The cut renumbers the part's faces, so the outer wall is F11 there, not F3.
+_Avoid_: Symmetry face, section face
 
 **End-force gap**:
 The finger force of the STEP route at 10 mm squeeze over `out-73`'s, minus one. Within ±5 % means the STEP route reproduces the hand-scripted model; a larger gap is reported and explained, not hidden.
