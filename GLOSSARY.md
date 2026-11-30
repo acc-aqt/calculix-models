@@ -1,6 +1,6 @@
 # CalculiX Benchmarks
 
-Reproducible checks of CalculiX, set up and inspected through the `calculix-mcp-rs` MCP server, against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The tennis-impact benchmark is the first explicit-dynamics one: stage 1 checks a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference. Terms shared by the benchmarks come first, then the terms of each benchmark.
+Reproducible checks of CalculiX, set up and inspected through the `calculix-mcp-rs` MCP server, against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The tennis-impact study is the first explicit-dynamics model: its stage 1 verifies a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference. Terms shared by the benchmarks come first, then the terms of each benchmark, then those of the study.
 
 ## Shared
 
@@ -235,7 +235,7 @@ PASS when the fine C3D20R level's σ_yy(D) is within ±3 % of the published refe
 A check on the solved model that stops a run with exit code 2 and no report when the deck is quietly wrong. The LE10 guards check the mesh volume against the exact quarter-annulus volume and the total reaction on line EE′ against the applied load. The zero-twist guard of the torsion benchmark is one too.
 _Avoid_: Sanity check, assertion, validation
 
-## Tennis impact
+## Tennis-impact study
 
 Mesh level, verdict and sanity guard carry over from above. Stage 1 is the string bed alone; the ball and the frame come in later stages. Units are N, mm, s, tonne (t) and MPa.
 

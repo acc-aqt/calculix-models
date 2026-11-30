@@ -1,4 +1,4 @@
-"""Benchmark runner: deck -> ccx -> .dat -> result records of the rest run, the quasi-static
+"""Study runner: deck -> ccx -> .dat -> result records of the rest run, the quasi-static
 run and the free-vibration run for one mesh level."""
 
 import math

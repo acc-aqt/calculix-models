@@ -1,4 +1,4 @@
-"""Run the string-bed benchmark at the selected mesh levels and write the markdown report.
+"""Run the string-bed study at the selected mesh levels and write the markdown report.
 
 Exit codes: 0 PASS (or no verdict because not all of the coarse, medium and fine levels were
 run), 1 FAIL, 2 ccx missing or failed, or a sanity guard tripped (no report is written).

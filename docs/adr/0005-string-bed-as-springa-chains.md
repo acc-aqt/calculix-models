@@ -6,7 +6,7 @@ status: accepted
 
 ## Context
 
-The tennis-impact benchmark (#39) is the first in the repo to use `*DYNAMIC, EXPLICIT`. Stage 1 is a racket string bed: 16 main strings and 19 cross strings, each pre-tensioned to T₀ = 250 N and clamped at the frame, sharing a node at every crossing. A reader will expect each string to be a chain of T3D2 truss elements with a pre-stress, because that is how a string is usually modelled.
+The tennis-impact study (#39) is the first model in the repo to use `*DYNAMIC, EXPLICIT`. Stage 1 is a racket string bed: 16 main strings and 19 cross strings, each pre-tensioned to T₀ = 250 N and clamped at the frame, sharing a node at every crossing. A reader will expect each string to be a chain of T3D2 truss elements with a pre-stress, because that is how a string is usually modelled.
 
 Probes on ccx 2.24 showed that this does not work in an explicit step:
 
