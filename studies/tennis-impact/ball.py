@@ -299,12 +299,17 @@ def penalty_stiffness(params: BallParameters, ball: Ball, material: Rubber) -> f
     edge of the ball's surface faces. ccx's manual advises 5 to 50 times E (per unit length);
     dividing by h makes the contact spring of a node, K times its area, about penalty_factor ×
     E × h, the same order as the stiffness of the element under it on every mesh level."""
+    return params.penalty_factor * material.youngs_modulus / surface_element_size(ball)
+
+
+def surface_element_size(ball: Ball) -> float:
+    """h in mm, the mean edge of the ball's surface faces."""
     edges = [
         math.dist(ball.nodes[a], ball.nodes[b])
         for face in ball.surface_faces()
         for a, b in zip(face, face[1:] + face[:1], strict=True)
     ]
-    return params.penalty_factor * material.youngs_modulus / (sum(edges) / len(edges))
+    return sum(edges) / len(edges)
 
 
 def contact_time_increment(

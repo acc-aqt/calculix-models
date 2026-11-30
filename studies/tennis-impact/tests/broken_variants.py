@@ -1,8 +1,10 @@
-"""Quietly wrong variants of the string-bed deck, each one meant to trip one sanity guard."""
+"""Quietly wrong variants of the string-bed and ball decks, each one meant to trip one sanity
+guard."""
 
 from dataclasses import replace
 
-from benchmark_parameters import BenchmarkParameters, MeshLevel
+from ball_deck import DropDeck, generate_drop_deck
+from benchmark_parameters import BallMeshLevel, BallParameters, BenchmarkParameters, MeshLevel
 from deck import FREE_VIBRATION, Deck, generate_deck
 
 
@@ -19,6 +21,20 @@ def offset_tension_variant(deck: Deck, shift: float) -> Deck:
             line = f"{force + shift:.12e}, {elongation:.12e}"
         lines.append(line)
     return replace(deck, text="\n".join(lines) + "\n")
+
+
+def over_critical_drop_variant(
+    params: BallParameters, level: BallMeshLevel, factor: float
+) -> DropDeck:
+    """The drop deck with Δt = `factor` × Δt_crit, past the ball's stability limit."""
+    return generate_drop_deck(replace(params, safety_factor=factor), level)
+
+
+def soft_penalty_drop_variant(
+    params: BallParameters, level: BallMeshLevel, factor: float
+) -> DropDeck:
+    """The drop deck with the contact penalty scaled by `factor`."""
+    return generate_drop_deck(replace(params, penalty_factor=factor * params.penalty_factor), level)
 
 
 def over_critical_variant(params: BenchmarkParameters, level: MeshLevel, factor: float) -> Deck:
