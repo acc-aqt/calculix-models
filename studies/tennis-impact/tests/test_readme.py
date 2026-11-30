@@ -47,5 +47,5 @@ def test_readme_links_the_adr_the_report_the_parent_issue_and_the_figures():
     assert "REPORT.md" in local
     assert "FIGURES.md" in local
     assert any(t.startswith("figures/") and t.endswith(".png") for t in local)
-    assert "https://github.com/acc-aqt/test-calculix-mpc/issues/39" in targets
+    assert "https://github.com/acc-aqt/calculix-models/issues/39" in targets
     assert [t for t in local if not (BENCHMARK / t).exists()] == []

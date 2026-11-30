@@ -11,7 +11,7 @@ TIP_TWIST_TOLERANCE_PERCENT = 8.0
 """Allowed |error| of φ(L) against the thin-walled Vlasov target. Wider than the stress
 tolerance because the thin-walled J overestimates the solid section's torsion constant."""
 WARPING_STRESS_TOLERANCE_PERCENT = 5.0
-FOLLOW_UP = "[#29](https://github.com/acc-aqt/test-calculix-mpc/issues/29)"
+FOLLOW_UP = "[#29](https://github.com/acc-aqt/calculix-models/issues/29)"
 """The issue that follows up the tip load-introduction zone, linked from REPORT.md and
 FIGURES.md."""
 

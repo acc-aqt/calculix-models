@@ -8,7 +8,7 @@ against a tension-net reference, a small numpy model of the same string bed that
 `ccx`. It is the first explicit-dynamics model in this repo; the benchmarks are static solves.
 This one has to deal with the critical time increment, ramped loads and energy balance, and the
 sections below explain each of these choices. It is stage 1 of 4 of the tennis-impact study; see
-[issue #39](https://github.com/acc-aqt/test-calculix-mpc/issues/39) for the full spec and
+[issue #39](https://github.com/acc-aqt/calculix-models/issues/39) for the full spec and
 [ADR 0005](../../docs/adr/0005-string-bed-as-springa-chains.md) for why the strings are spring
 chains and not trusses.
 
