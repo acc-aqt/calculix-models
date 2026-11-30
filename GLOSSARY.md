@@ -246,12 +246,12 @@ _Avoid_: Extrapolated value, converged value
 PASS when the fine C3D20R level's σ_yy(D) is within ±3 % of the published reference value, with the same sign, and |fine − medium| < |medium − coarse|; otherwise FAIL. There is no verdict unless all three mesh levels were run.
 
 **Sanity guard**:
-A check on the solved model that stops a run with exit code 2 and no report when the deck is quietly wrong. The LE10 guards check the mesh volume against the exact quarter-annulus volume and the total reaction on line EE′ against the applied load. The zero-twist guard of the torsion benchmark is one too.
+A check on the solved model that stops a run with exit code 2 and no report when the deck is quietly wrong. The LE10 guards check the mesh volume against the exact quarter-annulus volume and the total reaction on line EE′ against the applied load. The zero-twist guard of the torsion benchmark is one too, and so are the tennis-impact study's tension, energy-drift and penetration guards; the penetration guard stops a drop run when a ball node goes deeper into the plate than a set fraction of the ball's surface element size, the sign of a penalty contact that is too soft.
 _Avoid_: Sanity check, assertion, validation
 
 ## Tennis-impact study
 
-Mesh level, verdict and sanity guard carry over from above. Stage 1 is the string bed alone; the ball and the frame come in later stages. Units are N, mm, s, tonne (t) and MPa.
+Mesh level, verdict and sanity guard carry over from above. Stage 1 is the string bed alone; stage 2 is the ball alone, squeezed between two plates and dropped onto one; the frame comes in a later stage. Units are N, mm, s, tonne (t) and MPa.
 
 **String bed**:
 The 16 main strings and 19 cross strings inside the elliptical head (semi-axes 165 mm along x and 124 mm along y), in the z = 0 plane, clamped where each string meets the head ellipse. Each string is a chain of SPRINGA elements with the pre-tension built into the spring curve, and MASS elements carry the string's mass. See ADR 0005.
@@ -286,7 +286,7 @@ _Avoid_: Analytical solution, membrane model, reference solution
 _Avoid_: Stable time step, Courant limit, CFL step
 
 **Energy drift**:
-How far the total energy (kinetic plus spring) of an unloaded explicit run moves from its initial value, as a fraction of it. Energies are computed in Python from the nodal output, because ccx has no energy print card.
+The largest change of the total energy of an explicit run with nothing to add or remove energy, as a fraction of its initial value. In the free-vibration run the total is kinetic plus spring energy, both computed in Python from the nodal output. In the drop run it is the ball's kinetic energy, from every node's velocity and its lumped mass, plus ccx's internal energy ELSE, plus the energy in the penalty contact springs, ½·K·A·δ² for each ball node δ into the plate; ccx's own kinetic energy ELKE takes a consistent mass, and its contact energy stays zero in an explicit step, so neither is used.
 _Avoid_: Energy error, energy loss
 
 **Rest run**:
@@ -304,6 +304,18 @@ _Avoid_: Bed stiffness, string-bed stiffness, spring rate
 **Free-vibration run**:
 The explicit run that starts the undeformed bed with a z-velocity shaped like the reference fundamental mode and lets it swing for at least 10 periods. Its fundamental frequency comes from the zero crossings of the centre-node displacement; the energy-drift guard checks that the total energy stays within 1 % of its initial value.
 _Avoid_: Pluck test, modal run, eigenvalue run
+
+**Squeeze run**:
+The stage-2 explicit run that squeezes the ball between a fixed plate under it and a pushing plate over it, the pushing plate moving down at a constant speed over many squeeze periods so the ball deforms quasi-statically. Its deformation at 80 N, how far the ball's two poles have closed, is the stage-2 verdict against the ITF forward-deformation band.
+_Avoid_: Compression test, static squeeze, forward-deformation test
+
+**Drop run**:
+The stage-2 explicit run that starts the ball just above the fixed plate at the ITF drop speed, with no gravity, and runs until it has left the plate again. It reports the rebound speed, the COR, the contact time (from the first to the last increment with a nonzero contact force) and the peak contact force, for information only; the energy-drift and penetration guards check it.
+_Avoid_: Rebound test, impact run, bounce run
+
+**COR**:
+The coefficient of restitution of the drop run: the ball's rebound speed, its momentum over its mass once it has left the plate, over its drop speed. The model's rubber has no losses, so its COR sits near 1, above the ITF band of a real ball.
+_Avoid_: Restitution, rebound ratio, bounciness
 
 **Fine reference frequency**:
 The tension-net reference's fundamental at 8 segments per bay, twice the fine level's, shown beside every level's measured frequency for information: the gap to it is mostly that level's discretisation error, while the gap to its same-discretisation reference is the solver's. It is never solved with ccx.
