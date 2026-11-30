@@ -5,6 +5,10 @@ ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
 
 
+def table_cells(line: str) -> list[str]:
+    return [cell.strip() for cell in line.strip("|").split("|")]
+
+
 def link_targets(text: str) -> list[str]:
     """Every Markdown link and image target, without its #fragment."""
     return re.findall(r"\]\(([^)#\s]+)(?:#[^)]*)?\)", text)
@@ -19,7 +23,7 @@ def table_rows_by_model(text: str) -> dict[str, list[str]]:
         for target in link_targets(line):
             match = re.match(r"((?:benchmarks|studies)/[^/]+)", target)
             if match:
-                rows[match.group(1)] = [cell.strip() for cell in line.strip("|").split("|")]
+                rows[match.group(1)] = table_cells(line)
     return rows
 
 
@@ -43,11 +47,11 @@ def fine_level_errors(report: str) -> list[float]:
     for start, line in enumerate(lines):
         if not line.startswith("| Mesh level |"):
             continue
-        header = [cell.strip() for cell in line.strip("|").split("|")]
+        header = table_cells(line)
         for row in lines[start + 2 :]:
             if not row.startswith("|"):
                 break
-            cells = [cell.strip() for cell in row.strip("|").split("|")]
+            cells = table_cells(row)
             if cells[0].split()[0] == "fine":
                 errors += [
                     float(value)
