@@ -1,6 +1,6 @@
-# CalculiX Benchmarks
+# CalculiX Models
 
-Reproducible checks of CalculiX, set up and inspected through the `calculix-mcp-rs` MCP server, against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The tennis-impact study is the first explicit-dynamics model: its stage 1 verifies a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference. Terms shared by the benchmarks come first, then the terms of each benchmark, then those of the study.
+CalculiX models, set up and inspected through the `calculix-mcp-rs` MCP server, in two tiers. The benchmarks are reproducible checks against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The studies are models built around an engineering question, verified where possible. The tennis-impact study is the first explicit-dynamics model: its stage 1 verifies a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference. Terms shared by the benchmarks come first, then the terms of each benchmark, then those of the study.
 
 ## Shared
 
