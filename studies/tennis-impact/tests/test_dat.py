@@ -1,6 +1,6 @@
 import pytest
 
-from dat import read_printed_histories
+from dat import CONTACT_ELEMENTS, TOTAL, read_printed_histories
 
 DAT = """
                         S T E P       1
@@ -106,3 +106,44 @@ def test_values_with_a_three_digit_exponent_are_read_although_ccx_drops_the_e(tm
 
     assert values[6] == pytest.approx((-1.214305e-112, -2.728469e-08, 4.070842e-03))
     assert values[7] == pytest.approx((3.5e101, 0.0, 0.0))
+
+
+DROP_DAT = """
+                                INCREMENT   138
+
+
+ total force (fx,fy,fz) for set FIXED and time  0.2315222E-02
+
+       -2.756562E-16  1.643079E-14  3.254182E+02
+
+ total internal energy for set BALL and time  0.2315222E-02
+
+        9.486891E+02
+
+ relative contact displacement (slave node,normal,tang1,tang2) for all contact elements and \
+time 0.2315222E-02
+
+       287 -1.014921E-01  0.000000E+00  0.000000E+00
+       295 -3.341571E-01  0.000000E+00  0.000000E+00
+
+ velocities (vx,vy,vz) for set BALLN and time  0.2315222E-02
+
+         1  0.000000E+00  0.000000E+00 -2.000000E+03
+"""
+
+
+def test_totals_and_contact_tables_are_read_beside_the_node_tables(tmp_path):
+    path = tmp_path / "drop.dat"
+    path.write_text(DROP_DAT)
+
+    histories = read_printed_histories(path)
+
+    ((time, force),) = histories["total force", "FIXED"]
+    assert time == pytest.approx(0.2315222e-2)
+    assert force == {TOTAL: (-2.756562e-16, 1.643079e-14, 325.4182)}
+    ((_, energy),) = histories["total internal energy", "BALL"]
+    assert energy == {TOTAL: (948.6891,)}
+    ((_, gaps),) = histories["relative contact displacement", CONTACT_ELEMENTS]
+    assert gaps == {287: (-0.1014921, 0.0, 0.0), 295: (-0.3341571, 0.0, 0.0)}
+    ((_, velocities),) = histories["velocities", "BALLN"]
+    assert velocities == {1: (0.0, 0.0, -2000.0)}
