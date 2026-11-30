@@ -192,7 +192,7 @@ Two smaller ones from the deck generator:
 
 The tennis-impact benchmark uses the same micromamba environment, `calculix-bench`, as the other
 benchmarks; its `environment.yml` is identical. If you already set it up, there is nothing to
-install. Otherwise follow the IPE 200 README's [Setup](../ibeam-cantilever/README.md#setup)
+install. Otherwise follow the IPE 200 README's [Setup](../../benchmarks/ibeam-cantilever/README.md#setup)
 (install micromamba with Homebrew), then create the environment from this folder:
 
 ```sh
