@@ -3,6 +3,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
+TIERS = ("benchmarks", "studies")
+BENCHMARKS = TIERS[0]
 
 
 def table_cells(line: str) -> list[str]:
@@ -21,7 +23,7 @@ def table_rows_by_model(text: str) -> dict[str, list[str]]:
         if not line.startswith("|"):
             continue
         for target in link_targets(line):
-            match = re.match(r"((?:benchmarks|studies)/[^/]+)", target)
+            match = re.match(rf"((?:{'|'.join(TIERS)})/[^/]+)", target)
             if match:
                 rows[match.group(1)] = table_cells(line)
     return rows
@@ -30,7 +32,7 @@ def table_rows_by_model(text: str) -> dict[str, list[str]]:
 def model_folders() -> set[str]:
     return {
         f"{tier}/{folder.name}"
-        for tier in ("benchmarks", "studies")
+        for tier in TIERS
         for folder in (ROOT / tier).iterdir()
         if (folder / "README.md").is_file()
     }
@@ -68,7 +70,7 @@ def quoted_percentages(cell: str) -> list[float]:
 def test_every_headline_error_matches_the_fine_level_of_the_committed_report():
     rows = table_rows_by_model(README.read_text())
 
-    for model in sorted(m for m in model_folders() if m.startswith("benchmarks/")):
+    for model in sorted(m for m in model_folders() if m.startswith(f"{BENCHMARKS}/")):
         reported = fine_level_errors((ROOT / model / "REPORT.md").read_text())
         quoted = [value for cell in rows[model] for value in quoted_percentages(cell)]
         assert quoted, model
