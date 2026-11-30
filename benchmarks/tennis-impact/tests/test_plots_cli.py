@@ -20,20 +20,23 @@ def test_coarse_work_dir_gives_every_render_and_the_figures_page(tmp_path):
     work_dir, output_dir = tmp_path / "work", tmp_path / "out"
     run_level(COARSE, STRING_BED, work_dir, CCX)
 
-    code = main(["--work-dir", str(work_dir), "--output-dir", str(output_dir)])
+    code = main(
+        ["--levels", "coarse", "--work-dir", str(work_dir), "--output-dir", str(output_dir)]
+    )
 
     assert code == 0
     pngs = sorted(p.name for p in (output_dir / "figures").glob("*.png"))
     assert pngs == [
-        "fig1-model.png",
-        "fig2-reactions.png",
-        "fig3-displacement.png",
-        "fig4-initial-velocity.png",
-        "fig5-peak.png",
-        "fig6-hold.png",
+        "fig1-model-coarse.png",
+        "fig2-reactions-coarse.png",
+        "fig3-displacement-coarse.png",
+        "fig4-initial-velocity-coarse.png",
+        "fig5-peak-coarse.png",
+        "fig6-hold-coarse.png",
     ]
     page = (output_dir / "FIGURES.md").read_text()
-    assert "![Figure 1: String bed](figures/fig1-model.png)" in page
+    assert "| coarse 1/bay |" in page
+    assert "![Figure 1, coarse 1/bay: String bed](figures/fig1-model-coarse.png)" in page
     assert "all 70 clamped ends carry 250.0 N" in page
     assert "largest |U| is 0 mm" in page
     assert "the reference fundamental mode (f = 776.13 Hz)" in page
@@ -47,7 +50,9 @@ def test_missing_solver_output_writes_no_figures(tmp_path, capsys):
 
     assert code == 1
     assert not (tmp_path / "out").exists()
-    assert "Run benchmark.py first" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "Run benchmark.py first" in err
+    assert "fine" in err
 
 
 def test_missing_cgx_writes_no_figures(tmp_path, capsys, monkeypatch):
@@ -60,7 +65,9 @@ def test_missing_cgx_writes_no_figures(tmp_path, capsys, monkeypatch):
     monkeypatch.delenv("CGX", raising=False)
     monkeypatch.setenv("PATH", str(tmp_path))
 
-    code = main(["--work-dir", str(work_dir), "--output-dir", str(tmp_path / "out")])
+    code = main(
+        ["--levels", "coarse", "--work-dir", str(work_dir), "--output-dir", str(tmp_path / "out")]
+    )
 
     assert code == 2
     assert not (tmp_path / "out").exists()

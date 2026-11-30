@@ -82,3 +82,11 @@ def test_hold_script_shows_the_deflected_bed_and_marks_the_load_point():
     assert "ds 383 e 3" in hold
     assert "view disp" in hold
     assert any(line.startswith("plus n CENTRE") for line in hold.splitlines())
+
+
+def test_model_script_marks_every_node_so_the_segments_per_bay_show():
+    sets = generate_deck(STRING_BED, COARSE).node_sets
+
+    model = model_script("rest.frd", sets, **REST_DATASETS)
+
+    assert "plus n all k" in model.splitlines()

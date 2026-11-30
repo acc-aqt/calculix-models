@@ -46,8 +46,13 @@ def set_commands(name: str, ids: tuple[int, ...]) -> list[str]:
 
 
 def model_script(frd_name: str, node_sets: NodeSets, displacement: int, reaction: int) -> str:
-    """The strings, the clamped ends in red and the centre node in blue."""
-    return _script(frd_name, node_sets, ["plot e all", "plus n CLAMPED r", "plus n CENTRE b"])
+    """The strings, every node in black so the segments per bay show, the clamped ends in red
+    and the centre node in blue."""
+    return _script(
+        frd_name,
+        node_sets,
+        ["plot e all", "plus n all k", "plus n CLAMPED r", "plus n CENTRE b"],
+    )
 
 
 def reaction_script(frd_name: str, node_sets: NodeSets, displacement: int, reaction: int) -> str:

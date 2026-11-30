@@ -1,8 +1,8 @@
 """Render the figures with cgx and write FIGURES.md from the solver output benchmark.py left.
 
-Each entry of FIGURES renders one PNG from a cgx script and captions it; the figures page lists
-them in order. Exit codes: 0 figures written, 1 the results of a run are missing, 2 cgx missing
-or failed (nothing written in either case).
+Each entry of FIGURES renders one PNG per mesh level from a cgx script and captions it; the
+figures page lists them in order, the mesh levels side by side. Exit codes: 0 figures written,
+1 the results of a run are missing, 2 cgx missing or failed (nothing written in either case).
 """
 
 import argparse
@@ -60,8 +60,10 @@ class RunOutput:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
-    level = LEVELS_BY_NAME[args.level]
-    files = {run: result_files(level, args.work_dir, run) for run in RUNS}
+    levels = [LEVELS_BY_NAME[name] for name in args.levels]
+    files = {
+        (level, run): result_files(level, args.work_dir, run) for level in levels for run in RUNS
+    }
     missing = [path for pair in files.values() for path in pair if not path.is_file()]
     if missing:
         listed = "\n".join(f"  {path}" for path in missing)
@@ -75,31 +77,35 @@ def main(argv: list[str] | None = None) -> int:
         print("cgx not found (set CGX or put cgx on PATH); no figures written", file=sys.stderr)
         return 2
 
-    outputs = {run: _run_output(level, run, frd) for run, (frd, _) in files.items()}
-    staged = []
+    outputs = {key: _run_output(*key, frd) for key, (frd, _) in files.items()}
+    staged, sections = [], []
     try:
         for number, slug, title, run, script, caption in FIGURES:
-            output = outputs[run]
-            name = f"fig{number}-{slug}.png"
-            png = output.frd.parent / name
-            print(f"Rendering {name} ...", flush=True)
-            render(
-                script(output.frd.name, output.deck.node_sets, **output.datasets),
-                output.frd,
-                png,
-                cgx,
-            )
-            staged.append((png, _figure_section(number, title, name, caption(output))))
+            panels = []
+            for level in levels:
+                output = outputs[level, run]
+                name = f"fig{number}-{slug}-{level.name}.png"
+                png = output.frd.parent / name
+                print(f"Rendering {name} ...", flush=True)
+                render(
+                    script(output.frd.name, output.deck.node_sets, **output.datasets),
+                    output.frd,
+                    png,
+                    cgx,
+                )
+                staged.append(png)
+                panels.append((level, name, caption(output)))
+            sections.append(_figure_section(number, title, panels))
     except CgxError as error:
         print(f"{error}\nStopped; no figures written.", file=sys.stderr)
         return 2
 
     figures_dir = args.output_dir / "figures"
     figures_dir.mkdir(parents=True, exist_ok=True)
-    for png, _ in staged:
+    for png in staged:
         png.replace(figures_dir / png.name)
     page = args.output_dir / "FIGURES.md"
-    page.write_text(_figures_page([section for _, section in staged]))
+    page.write_text(_figures_page(sections))
     print(f"Figures written to {figures_dir} and {page}")
     return 0
 
@@ -131,11 +137,14 @@ def model_caption(output: RunOutput) -> str:
     (centre,) = deck.node_sets[CENTRE_NODE]
     x, y = (f"{v:.2f}".rstrip("0").rstrip(".").replace("-", "−") for v in deck.nodes[centre][:2])
     clamped = len(deck.node_sets[CLAMPED_ENDS])
+    count = output.level.segments_per_bay
+    segments = "1 segment" if count == 1 else f"{count} segments"
     return (
         f"The {output.level.label} string bed seen from +z, x to the right along the head's long "
         f"axis: {len(deck.strings)} strings, the main strings along x and the cross strings "
-        f"along y, sharing a node at every crossing. They are {len(deck.segments)} SPRINGA "
-        f"segments between {deck.node_count} nodes. Red: the {clamped} clamped ends, where the "
+        f"along y, sharing a node at every crossing. Each bay is split into {segments}, "
+        f"{len(deck.segments)} SPRINGA segments in all between {deck.node_count} nodes, drawn "
+        f"as black dots. Red: the {clamped} clamped ends, where the "
         f"strings meet the head ellipse. Blue: the centre node, the crossing at ({x}, "
         f"{y}) mm nearest the head centre. cgx draws the springs from the .frd, where ccx "
         "writes them as 2-node lines."
@@ -256,9 +265,22 @@ FIGURES = (
 """(number, file slug, title, run, cgx script, caption)."""
 
 
-def _figure_section(number: int, title: str, name: str, caption: str) -> str:
+def _figure_section(number: int, title: str, panels: list[tuple[MeshLevel, str, str]]) -> str:
+    """One figure with the image of every mesh level side by side, then each level's caption."""
+    header = "| " + " | ".join(level.label for level, _, _ in panels) + " |"
+    rule = "|" + "---|" * len(panels)
+    images = (
+        "| "
+        + " | ".join(
+            f"![Figure {number}, {level.label}: {title}](figures/{name})"
+            for level, name, _ in panels
+        )
+        + " |"
+    )
+    captions = [f"**{level.label}.** {caption}" for level, _, caption in panels]
     return (
-        f"## Figure {number}. {title}\n\n![Figure {number}: {title}](figures/{name})\n\n{caption}\n"
+        "\n\n".join([f"## Figure {number}. {title}", f"{header}\n{rule}\n{images}", *captions])
+        + "\n"
     )
 
 
@@ -276,10 +298,11 @@ def _figures_page(sections: list[str]) -> str:
 def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
-        "--level",
+        "--levels",
+        nargs="+",
         choices=list(LEVELS_BY_NAME),
-        default=MESH_LEVELS[0].name,
-        help="mesh level to render (default: coarse)",
+        default=list(LEVELS_BY_NAME),
+        help="mesh levels to render side by side (default: all)",
     )
     parser.add_argument("--work-dir", type=Path, default=HERE / "work")
     parser.add_argument(
