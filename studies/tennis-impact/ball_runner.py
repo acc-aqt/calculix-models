@@ -19,7 +19,7 @@ from ball_deck import (
     generate_squeeze_deck,
 )
 from benchmark_parameters import BallMeshLevel, BallParameters
-from dat import CONTACT_ELEMENTS, TOTAL, read_printed_histories
+from dat import CONTACT_ELEMENTS, TOTAL, History, NodalValues, read_printed_histories
 from runner import ENERGY_DRIFT_TOLERANCE, CcxError, GuardError, run_ccx
 
 PENETRATION_TOLERANCE = 0.25
@@ -62,8 +62,7 @@ class DropResult:
     drop_speed: float
     """In mm/s."""
     rebound_speed: float
-    """The ball's mean z-velocity in mm/s once it has left the plate: its momentum over its
-    mass at the last printed time."""
+    """The ball's mean z-velocity in mm/s once it has left the plate."""
     contact_time: float
     """In s, from the first to the last printed time with a nonzero contact force."""
     hertz_contact_time: float
@@ -160,12 +159,6 @@ def drop_result(
 ) -> DropResult:
     """The drop-run record of a mesh level from its deck and the .dat ccx wrote.
 
-    The energy is the ball's kinetic energy, from every node's velocity and its lumped mass,
-    plus its internal energy, ccx's ELSE total, plus the energy in the contact springs,
-    ½·K·A·δ² for each slave node δ into the plate. ccx's own ELKE takes a consistent mass and
-    misses about 2 % of the energy of the ringing ball, and its contact energy stays zero in
-    an explicit step, so neither is used.
-
     Raises CcxError when the .dat lacks the tables, the ball never touched the plate or had
     not left it at the end, and GuardError when the energy-drift or the penetration guard
     trips.
@@ -178,57 +171,110 @@ def drop_result(
     if not forces or not (len(forces) == len(internal) == len(velocities) == len(gaps)):
         raise CcxError(f"ccx printed no matching drop-run tables to {dat}")
 
-    ball = deck.ball
-    masses = ball.nodal_masses()
-    areas = ball.surface_areas()
+    drift = drop_energy_drift(deck, params, velocities, internal, gaps)
+    _check_drop_energy_drift(drift, deck)
+    penetration = deepest_penetration(gaps)
+    tolerance = PENETRATION_TOLERANCE * surface_element_size(deck.ball)
+    _check_penetration(penetration, tolerance, deck)
+
+    times = [time for time, _ in forces]
+    contact_forces = [table[TOTAL][2] for _, table in forces]
+    return DropResult(
+        mesh_level=level,
+        increments=deck.increments,
+        wall_time=wall_time,
+        drop_speed=params.drop_speed,
+        rebound_speed=rebound_speed(deck.ball.nodal_masses(), velocities),
+        contact_time=contact_time(times, contact_forces, dat),
+        hertz_contact_time=deck.hertz_contact_time,
+        peak_force=max(contact_forces),
+        energy_drift=drift,
+        penetration=penetration,
+        penetration_tolerance=tolerance,
+    )
+
+
+def drop_energy_drift(
+    deck: DropDeck,
+    params: BallParameters,
+    velocities: History,
+    internal: History,
+    gaps: History,
+) -> float:
+    """The largest |E − E₀| / E₀ over the printed times, E₀ the ball's initial kinetic energy.
+
+    E is the ball's kinetic energy, from every node's velocity and its lumped mass, plus its
+    internal energy, ccx's ELSE total, plus the energy in the contact springs, ½·K·A·δ² for
+    each slave node δ into the plate. ccx's own ELKE takes a consistent mass and misses about
+    2 % of the energy of the ringing ball, and its contact energy stays zero in an explicit
+    step, so neither is used. inf when ccx printed a non-finite value.
+    """
+    masses = deck.ball.nodal_masses()
+    areas = deck.ball.surface_areas()
     initial = 0.5 * params.mass * params.drop_speed**2
-    drift, penetration = 0.0, 0.0
+    largest = 0.0
     for (_, v), (_, energy), (_, contact) in zip(velocities, internal, gaps, strict=True):
         kinetic = sum(0.5 * masses[n] * (vx**2 + vy**2 + vz**2) for n, (vx, vy, vz) in v.items())
-        depths = {n: max(0.0, -values[0]) for n, values in contact.items()}
-        springs = sum(0.5 * deck.penalty * areas[n] * d**2 for n, d in depths.items())
-        drift = max(drift, abs(kinetic + energy[TOTAL][0] + springs - initial) / initial)
-        penetration = max(penetration, *depths.values(), 0.0)
+        springs = sum(
+            0.5 * deck.penalty * areas[n] * depth**2 for n, depth in _depths(contact).items()
+        )
+        drift = abs(kinetic + energy[TOTAL][0] + springs - initial) / initial
         if not math.isfinite(drift):
-            drift = math.inf
-            break
+            return math.inf
+        largest = max(largest, drift)
+    return largest
 
-    tolerance = PENETRATION_TOLERANCE * surface_element_size(ball)
+
+def deepest_penetration(gaps: History) -> float:
+    """The deepest any ball node went into the plate in mm over the printed times."""
+    deepest = 0.0
+    for _, contact in gaps:
+        for depth in _depths(contact).values():
+            deepest = max(deepest, depth)
+    return deepest
+
+
+def rebound_speed(masses: dict[int, float], velocities: History) -> float:
+    """The ball's mean z-velocity in mm/s at the last printed time: its momentum over its mass."""
+    _, last = velocities[-1]
+    momentum = sum(masses[n] * values[2] for n, values in last.items())
+    return momentum / sum(masses[n] for n in last)
+
+
+def contact_time(times: list[float], forces: list[float], dat: Path) -> float:
+    """From the first to the last time with a nonzero contact force, in s.
+
+    Raises CcxError when the ball never touched the plate or had not left it at the end."""
+    touching = [time for time, force in zip(times, forces, strict=True) if force > 0]
+    if not touching:
+        raise CcxError(f"the ball never touched the plate in the drop run, {dat}")
+    if forces[-1] > 0:
+        raise CcxError(f"the ball had not left the plate when the drop run ended, {dat}")
+    return touching[-1] - touching[0]
+
+
+def _depths(contact: NodalValues) -> dict[int, float]:
+    """How far each slave node in contact is into the plate in mm; ccx prints its normal
+    relative displacement negative when it overcloses."""
+    return {n: -values[0] for n, values in contact.items() if values[0] < 0}
+
+
+def _check_drop_energy_drift(drift: float, deck: DropDeck) -> None:
     if not drift <= ENERGY_DRIFT_TOLERANCE:
         raise GuardError(
             f"energy-drift guard: the ball's total energy in the drop run drifted by {drift:.2%} "
             f"from its initial kinetic energy (tolerance {ENERGY_DRIFT_TOLERANCE:.0%}), so the "
             f"run is unstable; is Δt = {deck.time_increment:.3e} s above the stability limit?"
         )
+
+
+def _check_penetration(penetration: float, tolerance: float, deck: DropDeck) -> None:
     if not penetration <= tolerance:
         raise GuardError(
             f"penetration guard: a ball node went {penetration:.2f} mm into the plate in the drop "
             f"run, more than {PENETRATION_TOLERANCE:.0%} of the ball's surface element size "
             f"({tolerance:.2f} mm); is the penalty K = {deck.penalty:.3g} N/mm³ too soft?"
         )
-
-    times = np.array([t for t, _ in forces])
-    contact_force = np.array([table[TOTAL][2] for _, table in forces])
-    touching = np.nonzero(contact_force > 0)[0]
-    if len(touching) == 0:
-        raise CcxError(f"the ball never touched the plate in the drop run, {dat}")
-    if contact_force[-1] > 0:
-        raise CcxError(f"the ball had not left the plate when the drop run ended, {dat}")
-    _, last = velocities[-1]
-    momentum = sum(masses[n] * values[2] for n, values in last.items())
-    return DropResult(
-        mesh_level=level,
-        increments=deck.increments,
-        wall_time=wall_time,
-        drop_speed=params.drop_speed,
-        rebound_speed=float(momentum / sum(masses[n] for n in last)),
-        contact_time=float(times[touching[-1]] - times[touching[0]]),
-        hertz_contact_time=deck.hertz_contact_time,
-        peak_force=float(contact_force.max()),
-        energy_drift=float(drift),
-        penetration=penetration,
-        penetration_tolerance=tolerance,
-    )
 
 
 def _z(table: dict[int, tuple[float, ...]]) -> float:
