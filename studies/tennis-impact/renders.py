@@ -38,9 +38,10 @@ class CgxError(RuntimeError):
     """cgx is missing or did not write the image."""
 
 
-def set_commands(name: str, ids: tuple[int, ...]) -> list[str]:
+def set_commands(name: str, ids: tuple[int, ...], kind: str = "n") -> list[str]:
+    """`seta` lines that put the node ("n") or element ("e") ids into set `name`."""
     return [
-        f"seta {name} n " + " ".join(map(str, ids[n : n + SET_CHUNK]))
+        f"seta {name} {kind} " + " ".join(map(str, ids[n : n + SET_CHUNK]))
         for n in range(0, len(ids), SET_CHUNK)
     ]
 
