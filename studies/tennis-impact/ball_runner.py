@@ -23,10 +23,10 @@ from dat import CONTACT_ELEMENTS, TOTAL, History, NodalValues, read_printed_hist
 from frd import last_increment
 from runner import ENERGY_DRIFT_TOLERANCE, CcxError, GuardError, run_ccx
 
-PENETRATION_TOLERANCE = 0.25
+PENETRATION_TOLERANCE = 0.15
 """How deep a ball node may go into the plate, as a fraction of the ball's surface element size
-h. A sound penalty holds the deepest node to about 6 % of h on coarse and 8 % on medium; a
-penalty a hundred times too soft lets it in by more than h."""
+h. A sound penalty holds the deepest node to 5.4 % of h on coarse, 6.8 % on medium and 6.4 % on
+fine, at least 2.2 times inside; a penalty ten times too soft lets it in by 32–39 % of h."""
 
 
 @dataclass(frozen=True)

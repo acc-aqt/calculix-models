@@ -29,10 +29,11 @@ def test_coarse_lossless_ball_rebounds_at_close_to_its_drop_speed(coarse_drop):
 
 @needs_ccx
 def test_coarse_drop_keeps_its_energy_and_holds_the_ball_out_of_the_plate(coarse_drop):
-    # Prototype: about 0.4 % drift, and 0.7 mm into the plate against a 12 mm surface element.
+    # Prototype: about 0.4 % drift, and 0.65 mm into the plate against a 12 mm surface element,
+    # 5.4 % of it.
     assert 0 < coarse_drop.energy_drift < 0.01
     assert 0 < coarse_drop.penetration < coarse_drop.penetration_tolerance
-    assert coarse_drop.penetration_tolerance == pytest.approx(0.25 * 12.05, rel=1e-3)
+    assert coarse_drop.penetration_tolerance == pytest.approx(0.15 * 12.05, rel=1e-3)
 
 
 @needs_ccx
@@ -65,8 +66,10 @@ def test_time_increment_well_above_the_critical_one_trips_the_energy_drift_guard
 
 
 @needs_ccx
-def test_much_too_soft_penalty_trips_the_penetration_guard(tmp_path):
-    deck = soft_penalty_drop_variant(BALL, BALL_COARSE, factor=0.01)
+@pytest.mark.parametrize("factor", [0.1, 0.01])
+def test_much_too_soft_penalty_trips_the_penetration_guard(tmp_path, factor):
+    # Prototype: a 10× too soft penalty lets the ball 32 % of h into the plate, a 100× one 116 %.
+    deck = soft_penalty_drop_variant(BALL, BALL_COARSE, factor=factor)
     dat, force_dat = solve_drop(deck, tmp_path, CCX)
 
     with pytest.raises(GuardError, match="penetration guard"):

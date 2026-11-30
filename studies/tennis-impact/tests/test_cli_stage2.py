@@ -49,9 +49,9 @@ def test_coarse_squeeze_and_drop_write_a_report_with_the_deformation_and_the_reb
     assert 5.6 <= float(squeeze.group(1)) <= 7.4
 
     # Prototype: 6.78 m/s, a COR of 0.961, 3.49 ms on the plate, 479 N, a drift of 0.37 % and
-    # 0.65 mm into the plate against a tolerance of 3.01 mm.
+    # 0.65 mm into the plate against a tolerance of 1.81 mm.
     drop = re.search(
-        r"^\| coarse \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| 3\.01 \|$",
+        r"^\| coarse \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| (\S+) \| 1\.81 \|$",
         text,
         re.MULTILINE,
     )
@@ -62,7 +62,7 @@ def test_coarse_squeeze_and_drop_write_a_report_with_the_deformation_and_the_reb
     assert 3.0 < contact_time < 4.0
     assert 400 < peak < 560
     assert 0 < drift < 1.0
-    assert 0 < penetration < 3.01
+    assert 0 < penetration < 1.81
     assert re.search(r"^\| coarse \| squeeze \| 6621 \| \d+\.\d \|$", text, re.MULTILINE)
     assert re.search(r"^\| coarse \| drop \| 470 \| \d+\.\d \|$", text, re.MULTILINE)
     assert "135–147 cm from 254 cm, a COR of 0.73–0.76" in text
