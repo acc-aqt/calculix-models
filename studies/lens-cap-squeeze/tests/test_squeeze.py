@@ -83,3 +83,8 @@ def test_both_fingers_push_with_the_same_force(step_route_dat):
 def test_the_end_force_per_finger_is_within_5_percent_of_out_73(end_force_gap):
     assert abs(end_force_gap) <= THRESHOLD
 
+
+def test_the_readme_states_the_end_force_gap(end_force_gap):
+    readme = (STUDY / "README.md").read_text()
+
+    assert f"{100 * end_force_gap:+.1f} %" in readme

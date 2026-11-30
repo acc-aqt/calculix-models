@@ -1,6 +1,6 @@
 # CalculiX Models
 
-CalculiX models, set up and inspected through the `calculix-mcp-rs` MCP server, in two tiers. The benchmarks are reproducible checks against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The studies are models built around an engineering question, verified where possible. The tennis-impact study is the first explicit-dynamics model: its stage 1 verifies a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference. Terms shared by the benchmarks come first, then the terms of each benchmark, then those of the study.
+CalculiX models, set up and inspected through the `calculix-mcp-rs` MCP server, in two tiers. The benchmarks are reproducible checks against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The studies are models built around an engineering question, verified where possible. The tennis-impact study is the first explicit-dynamics model: its stage 1 verifies a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference. The lens-cap squeeze study rebuilds a hand-scripted elastomer squeeze model from the part's STEP file with MCP tools only. Terms shared by the benchmarks come first, then the terms of each benchmark, then those of the studies.
 
 ## Shared
 
@@ -312,3 +312,43 @@ _Avoid_: Converged frequency, exact frequency
 **Tennis-impact verdict**:
 PASS when, on every one of the coarse, medium and fine levels, the centre stiffness is within ±2 % and the fundamental frequency within ±1 % of the tension-net reference at the same discretisation; otherwise FAIL. There is no verdict unless all three levels were run. The published frequency range of real string beds, roughly 500–600 Hz, is shown for information only.
 _Avoid_: Stage-1 result, pass criteria
+
+## Lens-cap squeeze study
+
+The squeeze of the slip-on cap for a 73 mm lens between two fingers, rebuilt from `slip-on-cap-73_0.step` and compared with the hand-scripted model in `lens-cap-design`. Units are N, mm and MPa.
+
+**STEP route**:
+Building a model from a CAD part with the calculix MCP tools only: `cad_mesh` meshes the STEP file with Gmsh, the faces the model needs are picked from the face table by name, the deck is put together with `inp_edit`, and `ccx_solve` and the `frd_*` tools solve and query it. There is no meshing script and no deck generator.
+_Avoid_: CAD import, Gmsh route, automatic meshing
+
+**Face table**:
+The table `cad_mesh` returns with one row per CAD face `F<n>`: surface type (plane, cylinder, cone, sphere, torus, other), area, centroid, plane normal or cylinder axis and radius, and node count. It is how a face in words ("the outer wall") is found by name; it is returned, not saved, and `cad_mesh.json` keeps a copy.
+_Avoid_: Face list, surface report, geometry table
+
+**Face sets**:
+The node set `N_F<n>` and the element-face surface `S_F<n>` that `cad_mesh` writes for CAD face `F<n>`. The numbers come from the STEP file's OpenCASCADE face order, so they stay the same when the part is re-meshed; node ids do not.
+_Avoid_: Face groups, physical groups, named selections
+
+**Straight-sided C3D10**:
+A 10-node tetrahedron whose mid-side nodes are the midpoints of its edges, not points on the CAD surface (`cad_mesh` with `straight_sided`). It avoids the negative Jacobians of curved elements on the thin cap wall, at a geometry error of about 0.013 mm at size 2, and is about 4 % softer than the curved mesh in a wall-pressure test.
+_Avoid_: Linear-geometry tet, subparametric element
+
+**Finger pad**:
+A rigid body with a face curved in z (radius 10 mm), 15 mm tall and 24 mm wide, that stands for a fingertip and presses the outer wall `S_F3` through frictional contact (μ = 0.5). The STEP route has one at +x and one at −x; `out-73` has half of one and symmetry planes.
+_Avoid_: Finger, indenter, platen
+
+**Squeeze**:
+The reduction of the cap's outer diameter between the pads: twice the pad travel after the 0.05 mm initial gap has closed. Each run goes to 10 mm.
+_Avoid_: Deflection, compression, travel (travel is one pad's motion)
+
+**Finger force**:
+The force one finger pushes with: the x reaction at its pad's reference node, doubled in `out-73` because its pad is half a finger. Read from the `.dat` file by `force_curve.py`, with the rules of `force_deflection.py`.
+_Avoid_: Squeeze force, reaction, load
+
+**out-73**:
+The hand-scripted reference run in `lens-cap-design/fea/out-73`: a quarter of the cap in C3D20R hexahedra meshed with cgx, with symmetry planes at x = 0 and y = 0. Its `.dat` file is copied to `reference/out-73-squeeze.dat`.
+_Avoid_: Hex model, reference solution, baseline
+
+**End-force gap**:
+The finger force of the STEP route at 10 mm squeeze over `out-73`'s, minus one. Within ±5 % means the STEP route reproduces the hand-scripted model; a larger gap is reported and explained, not hidden.
+_Avoid_: Error, deviation, verdict
