@@ -3,6 +3,7 @@
 import math
 from collections.abc import Sequence
 
+from animations import animation_section
 from ball import INNER_CUBE
 from ball_deck import (
     DROP_GAP,
@@ -46,6 +47,7 @@ def render_ball_report(
         *_squeeze_section(squeezes, params),
         *_drop_section(results, params),
         *_cost_section(results),
+        *animation_section(2),
         *_verdict_section(verdict_line, params),
     ]
     return "\n".join(lines)

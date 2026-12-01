@@ -270,6 +270,17 @@ when cgx is missing or writes no image. `--levels` renders only the levels you n
 the ball, the squeeze run and the drop run from the output of `benchmark.py --stage 2` into
 the stage-2 part of `FIGURES.md`, leaving stage 1's figures in place, and the other way round.
 
+The reports embed animated GIFs under "Animations": the string bed's free vibration in
+`REPORT.md`, the ball's squeeze and drop in `REPORT-stage2.md`. `animations.py` renders them
+into `figures/` from the same solver output, with the same cgx and display, plus ImageMagick's
+`magick`; `--stage 2` renders the ball's, and `--work-dir` and `--output-dir` work as for
+`plots.py`:
+
+```sh
+micromamba run -p "$HOME/micromamba/envs/calculix-bench" python animations.py
+micromamba run -p "$HOME/micromamba/envs/calculix-bench" python animations.py --stage 2
+```
+
 ## Running `ccx`
 
 ```sh

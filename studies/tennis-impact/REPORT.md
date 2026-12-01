@@ -38,6 +38,14 @@ The **f fine reference** column is the tension-net reference's fundamental at 8 
 
 Published measurements put the fundamental of real string beds at roughly 500–600 Hz. This is for information only, a plausibility check and not part of the verdict.
 
+## Animations
+
+Generated with cgx by `python animations.py`.
+
+![String bed, free vibration](figures/anim1-string-bed-free-vibration.gif)
+
+**String bed, free vibration.** The medium 2/bay string bed in the free-vibration run over its first two periods (2.6 ms), seen tilted 60° from the top view. The bed starts flat with a z-velocity shaped like its fundamental mode and swings out to 0.1 mm; the deflection is drawn 300× enlarged and coloured by the z-displacement in mm on a fixed scale from −0.1 to +0.1 mm. The clamped ends at the head ellipse stay put.
+
 ## Verdict
 
 **PASS**. The rule: PASS when, on every one of the coarse, medium and fine levels, the centre stiffness is within ±2 % and the fundamental frequency within ±1 % of the tension-net reference at the same discretisation; otherwise FAIL. There is no verdict unless all three levels were run.
