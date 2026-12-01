@@ -366,7 +366,7 @@ def _figures_page(parts: dict[int, str]) -> str:
         "Generated with cgx by `python plots.py` from the solver output of "
         "`python benchmark.py`, and by `python plots.py --stage 2` from that of "
         "`python benchmark.py --stage 2`. Do not edit by hand. The numbers are in "
-        "[REPORT.md](REPORT.md) and REPORT-stage2.md.",
+        "[REPORT.md](REPORT.md) and [REPORT-stage2.md](REPORT-stage2.md).",
         "",
     ]
     return "\n".join(header) + "\n" + "\n".join(parts[stage] for stage in sorted(parts))

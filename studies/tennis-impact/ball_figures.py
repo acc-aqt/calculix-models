@@ -159,7 +159,10 @@ def drop_caption(level: BallMeshLevel, deck: DropDeck, frame: _Frame) -> str:
     return (
         f"The {level.label} ball in the drop run at t = {frame.stress.time * 1e3:.3f} ms, the "
         f"printed time of the largest contact force, F = {frame.force:.0f} N: maximum "
-        f"compression. The poles have closed by {frame.closing(deck):.2f} mm. The pole has "
+        "compression. The peak contact force in REPORT-stage2.md can be a little higher: it "
+        "reads the force at every increment, from a separate force-only run, while this run "
+        "prints only every few increments. "
+        f"The poles have closed by {frame.closing(deck):.2f} mm. The pole has "
         f"moved down by {pole:.2f} mm from {deck.gap:g} mm above the fixed plate, so it is "
         f"{_against_plate(pole - deck.gap)}. "
         f"{_stress_sentence(deck, frame, DROP_STRESS_TOP, deck.gap)}"
