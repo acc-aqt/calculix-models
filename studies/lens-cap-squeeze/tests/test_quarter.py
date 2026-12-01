@@ -7,6 +7,7 @@ from force_curve import read_curve
 
 STUDY = Path(__file__).resolve().parent.parent
 QUARTER = STUDY / "quarter"
+CURVED_MESH = QUARTER / "cap-s1-curved.inp"
 OUT_73_DAT = STUDY / "reference" / "out-73-squeeze.dat"
 WHOLE_CAP_DAT = STUDY / "results" / "squeeze.dat"
 PAD = "Nfing"
@@ -25,12 +26,13 @@ def percent(gap: float) -> str:
 @pytest.fixture(scope="module")
 def quarter_dats(tmp_path_factory) -> dict[str, Path]:
     """Each quarter run's .dat: solved now when ccx is there (size 2 in about two minutes, each
-    size 1 in about twenty), else the committed one."""
+    size 1 in about twenty), else the committed one. The curved mesh is not committed, so its run
+    is solved only after it is made again from the call in cad_mesh.json."""
     ccx = find_ccx()
     dats = {}
     for run, stem in RUNS.items():
         deck = QUARTER / f"{stem}.inp"
-        if ccx is None:
+        if ccx is None or (stem == "squeeze-s1-curved" and not CURVED_MESH.exists()):
             dats[run] = QUARTER / "results" / f"{stem}.dat"
         else:
             dats[run] = solve(deck, tmp_path_factory.mktemp(stem), ccx)

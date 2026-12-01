@@ -406,9 +406,10 @@ quarter's figures 7 and 8 are run from `quarter/` and read `quarter/results/sque
 - `quarter/`: the quarter model. `cap-s2.inp`, `cap-s1.inp`: the cut `cad_mesh` includes at sizes
   2 and 1; `cad_mesh.json`: the calls and the face table; `mesh-check-s<n>.inp`: the meshes with
   the TPU 95A section; `pad.fbd`, `pad.inp`, `pad.sur`: the half pad; `squeeze-s2.inp`,
-  `squeeze-s1.inp`: the squeeze decks; `results/`: their `.dat` files. `cap-s1-curved.inp`,
-  `mesh-check-s1-curved.inp`, `squeeze-s1-curved.inp` and `results/squeeze-s1-curved.dat`: the
-  curved size-1 cross-check.
+  `squeeze-s1.inp`: the squeeze decks; `results/`: their `.dat` files. `mesh-check-s1-curved.inp`,
+  `squeeze-s1-curved.inp` and `results/squeeze-s1-curved.dat`: the curved size-1 cross-check. Its
+  mesh, `cap-s1-curved.inp` (about 5 MB), is not committed: make it again with the second call in
+  `cad_mesh.json`.
 - `force_curve.py`: the force-curve reader; `ccx_run.py`: solves a deck for the tests;
   `tests/`: the comparisons.
 - `cgx/`, `figures/`, `FIGURES.md`: the images.
