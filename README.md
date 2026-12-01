@@ -84,6 +84,9 @@ matplotlib, pytest and ruff in one micromamba environment, `calculix-bench`, whi
 shares. The IPE 200 README's [Setup](benchmarks/ibeam-cantilever/README.md#setup) section walks
 through installing it; each model's README then covers running it, its tests and its figures.
 
+The CalculiX GraphiX pre- and postprocessor, `cgx`, has no macOS package; it is built from source
+as described in [docs/cgx-macos/](docs/cgx-macos/).
+
 The models were set up and inspected through the
 [calculix-mcp-rs](https://github.com/carlomontec/calculix-mcp-rs) MCP server in Claude Code.
 
@@ -100,3 +103,4 @@ micromamba run -p "$HOME/micromamba/envs/calculix-bench" pytest tests
 - [`docs/adr/`](docs/adr/): architecture decision records, one per design decision.
 - [`GLOSSARY.md`](GLOSSARY.md): the domain terms shared by every model.
 - [`docs/upstream/`](docs/upstream/): findings about the `calculix-mcp-rs` server.
+- [`docs/cgx-macos/`](docs/cgx-macos/): how to build `cgx` on macOS.
