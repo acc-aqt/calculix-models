@@ -314,7 +314,8 @@ and (0, 20, 0) with a few lines of Python; the MCP has no "nearest node in a set
 13. `inp_edit` on `mesh-check.inp` to `squeeze.inp`: `insert_after` the `*SOLID SECTION` card
     with the includes, the pad reference nodes, the pad material and `*RIGID BODY` cards, the
     springs, the contact cards and the model-level `*BOUNDARY`; `append_step` with the squeeze
-    step and its output requests. The first comment line was then edited by hand.
+    step and its output requests. The deck's first comment line was then edited by hand: the
+    one edit made outside the MCP tools.
 14. `mesh_check` on `squeeze.inp`: verdict OK, three parts joined by `*RIGID BODY` and
     `*CONTACT PAIR`, four reference nodes.
 
@@ -347,8 +348,10 @@ made in a scratch folder inside the models folder and the files copied to `quart
 22. `inp_edit` on `mesh-check-s2.inp` to `squeeze-s2.inp`: `insert_after` the `*SOLID SECTION`
     card with the pad, the spring on node 1, the contact cards and the `*BOUNDARY` on `N_F3`
     (x), `N_F2` (y) and the pad nodes; `append_step` with the squeeze step. Then `inp_edit`
-    `set_param` `INPUT=cap-s1.inp` on the first `*INCLUDE` to `squeeze-s1.inp`. The first
-    comment lines were edited by hand.
+    `set_param` `INPUT=cap-s1.inp` on the first `*INCLUDE` to `squeeze-s1.inp` (and
+    `cap-s1-curved.inp` to `squeeze-s1-curved.inp`). Outside the MCP tools, by hand: the decks'
+    first comment lines, as for the whole cap, and the `mesh-check-s<n>.inp` wrappers the edits
+    start from (an `*INCLUDE` of the mesh and the material and section cards, nothing else).
 23. `mesh_check` on `squeeze-s2.inp`: verdict OK, two parts joined by `*RIGID BODY` and
     `*CONTACT PAIR`.
 24. `ccx_solve` on each deck, `ccx_job_status` with `wait_s` 30 to 50, then `frd_summary` and
