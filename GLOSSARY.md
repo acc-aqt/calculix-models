@@ -1,6 +1,6 @@
 # CalculiX Models
 
-CalculiX models, set up and inspected through the `calculix-mcp-rs` MCP server, in two tiers. The benchmarks are reproducible checks against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The studies are models built around an engineering question, verified where possible. The tennis-impact study is the first explicit-dynamics model: its stage 1 verifies a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference. Terms shared by the benchmarks come first, then the terms of each benchmark, then those of the study.
+CalculiX models, set up and inspected through the `calculix-mcp-rs` MCP server, in two tiers. The benchmarks are reproducible checks against known answers: closed-form beam theory for solid cantilevers (an IPE 200 I-beam and a CHS 168.3 × 8 tube with a tip load, and the IPE 200 I-beam with a tip torque), and a published reference value for the NAFEMS LE10 thick plate, whose stress state is fully three-dimensional. The studies are models built around an engineering question, verified where possible. The tennis-impact study is the first explicit-dynamics model: its stage 1 verifies a pre-tensioned racket string bed in `*DYNAMIC, EXPLICIT` against a tension-net reference, and its stage 2 calibrates a solid rubber ball to the ITF forward-deformation test. Terms shared by the benchmarks come first, then the terms of each benchmark, then those of the study.
 
 ## Shared
 
@@ -251,7 +251,7 @@ _Avoid_: Sanity check, assertion, validation
 
 ## Tennis-impact study
 
-Mesh level, verdict and sanity guard carry over from above. Stage 1 is the string bed alone; stage 2 is the ball alone, squeezed between two plates and dropped onto one; the frame comes in a later stage. Units are N, mm, s, tonne (t) and MPa.
+The study asks where on the strings of a free racket a ball bounces best: the apparent COR over a grid of impact points, and the best-bounce spot where it peaks. It gets there in four stages, each with its own verdict where one is possible. Stage 1 is the string bed alone; stage 2 is the ball alone, squeezed between two plates and dropped onto one; stage 3 hits the clamped string bed with the ball; stage 4 frees the frame. Mesh level, verdict and sanity guard carry over from above. Units are N, mm, s, tonne (t) and MPa.
 
 **String bed**:
 The 16 main strings and 19 cross strings inside the elliptical head (semi-axes 165 mm along x and 124 mm along y), in the z = 0 plane, clamped where each string meets the head ellipse. Each string is a chain of SPRINGA elements with the pre-tension built into the spring curve, and MASS elements carry the string's mass. See ADR 0005.
@@ -305,6 +305,10 @@ _Avoid_: Bed stiffness, string-bed stiffness, spring rate
 The explicit run that starts the undeformed bed with a z-velocity shaped like the reference fundamental mode and lets it swing for at least 10 periods. Its fundamental frequency comes from the zero crossings of the centre-node displacement; the energy-drift guard checks that the total energy stays within 1 % of its initial value.
 _Avoid_: Pluck test, modal run, eigenvalue run
 
+**Ball**:
+The study's tennis ball: a full solid sphere of C3D8 elements, 67 mm across and 57.7 g, of a lossless compressible Neo-Hooke rubber whose modulus is calibrated so that its static stiffness matches the ITF forward-deformation test. It stands in for a real ball, which is a hollow pressurised rubber shell under felt. See ADR 0006.
+_Avoid_: Sphere, projectile, impactor
+
 **Squeeze run**:
 The stage-2 explicit run that squeezes the ball between a fixed plate under it and a pushing plate over it, the pushing plate moving down at a constant speed over many squeeze periods so the ball deforms quasi-statically. Its deformation at 80 N, how far the ball's two poles have closed, is the stage-2 verdict against the ITF forward-deformation band.
 _Avoid_: Compression test, static squeeze, forward-deformation test
@@ -315,7 +319,15 @@ _Avoid_: Rebound test, impact run, bounce run
 
 **COR**:
 The coefficient of restitution of the drop run: the ball's rebound speed, its momentum over its mass once it has left the plate, over its drop speed. The model's rubber has no losses, so its COR sits near 1, above the ITF band of a real ball.
-_Avoid_: Restitution, rebound ratio, bounciness
+_Avoid_: Restitution, rebound ratio, bounciness, apparent COR (that is the racket's)
+
+**Apparent COR**:
+The ball's rebound speed over its incoming speed when it hits the strings of a racket at rest, at one impact point. Unlike the COR it measures the racket, not the ball: the frame's recoil and the energy left in the strings and frame lower it.
+_Avoid_: COR (that is the ball's on the fixed plate), power, rebound power
+
+**Best-bounce spot**:
+The impact point on the string bed with the highest apparent COR, found over a grid of impact points: the answer to the study's question.
+_Avoid_: Sweet spot (a racket has several), power point, centre of percussion
 
 **Fine reference frequency**:
 The tension-net reference's fundamental at 8 segments per bay, twice the fine level's, shown beside every level's measured frequency for information: the gap to it is mostly that level's discretisation error, while the gap to its same-discretisation reference is the solver's. It is never solved with ccx.
