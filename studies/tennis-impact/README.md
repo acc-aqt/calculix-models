@@ -1,4 +1,4 @@
-# Tennis impact stage 1: string bed study
+# Tennis impact study: string bed and ball
 
 A pre-tensioned racket string bed, solved in explicit time with CalculiX `ccx` 2.24
 (`*DYNAMIC, EXPLICIT`). This is a study, not a benchmark: it is built around an engineering
@@ -7,10 +7,20 @@ answer to check against. Stage 1 has a verification step instead: the string bed
 against a tension-net reference, a small numpy model of the same string bed that doesn't use
 `ccx`. It is the first explicit-dynamics model in this repo; the benchmarks are static solves.
 This one has to deal with the critical time increment, ramped loads and energy balance, and the
-sections below explain each of these choices. It is stage 1 of 4 of the tennis-impact study; see
-[issue #39](https://github.com/acc-aqt/calculix-models/issues/39) for the full spec and
-[ADR 0005](../../docs/adr/0005-string-bed-as-springa-chains.md) for why the strings are spring
-chains and not trusses.
+sections below explain each of these choices. The study asks where on the strings of a free
+racket the ball bounces best, and gets there in four stages. Stages 1 and 2 are done:
+
+- **Stage 1, the string bed** (this page down to [Stage 2](#stage-2-the-ball)): verified
+  against the tension-net reference, [REPORT.md](REPORT.md). See
+  [issue #39](https://github.com/acc-aqt/calculix-models/issues/39) for the full spec and
+  [ADR 0005](../../docs/adr/0005-string-bed-as-springa-chains.md) for why the strings are spring
+  chains and not trusses.
+- **Stage 2, the ball** ([Stage 2](#stage-2-the-ball)): a solid rubber ball calibrated to the
+  ITF forward-deformation test, squeezed between two plates and dropped onto one,
+  [REPORT-stage2.md](REPORT-stage2.md). See
+  [issue #50](https://github.com/acc-aqt/calculix-models/issues/50) for the spec and
+  [ADR 0006](../../docs/adr/0006-lossless-calibrated-solid-ball.md) for why the ball is solid
+  and lossless.
 
 ## The model
 
