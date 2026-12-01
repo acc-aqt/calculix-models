@@ -11,10 +11,10 @@ route reproduces the hand-scripted quarter-hex squeeze model in `lens-cap-design
 4.8925 N, against 4.8440 N in `out-73`: a gap of **+1.0 %**, inside the 5 % threshold. The STEP
 route gets close to the hand-scripted model, but the agreement at the end is closer than the
 mesh deserves. Along the curve the gap stays between −4.0 % and +6.7 %, because both curves
-step unevenly as the wall sticks and slips under the pads. One caveat: at size 2 mm the
-straight-sided C3D10 mesh used here is about 4 % softer than the curved one
-([Mesh](#mesh)), so the close agreement at the end is partly a balance of errors in opposite
-directions ([Comparison](#comparison-with-out-73)).
+step unevenly as the wall sticks and slips under the pads. When it was solved, the close
+agreement at the end was read as partly a balance of errors, straight sides soft and one
+tetrahedron through the wall stiff; the quarter model below measured both, and the straight
+sides cost under 1 % at size 1 ([Comparison](#comparison-with-out-73)).
 
 **Quarter model and mesh convergence.** Cut to a quarter with `cad_mesh`'s cut planes, as
 `out-73` is, the same size-2 mesh gives 4.9587 N (+2.4 % from `out-73`); the whole cap ends 1.3 % below it
@@ -181,10 +181,12 @@ pad (`frd_query_set`).
   is +3.5 %; the 5 % threshold is met at the end of the squeeze, where it is defined.
 - **Tetrahedra against hexahedra.** At size 2 the wall is about one C3D10 thick, which is stiffer
   in bending than `out-73`'s C3D20R hexahedra; this pushes the STEP route's force up.
-- **Straight against curved elements.** The straight-sided mesh is about 4 % softer than the
-  curved one at size 2, which pushes the force down. A curved size-2 mesh would likely land a few
-  percent above `out-73` at the end, closer to the 5 % limit. The two effects partly cancel, so
-  the +1.0 % is not a mesh-converged agreement.
+- **Straight against curved elements.** In #67's wall-pressure test at size 2 the straight-sided
+  mesh was about 4 % softer than the curved one, so #60 expected a curved size-2 squeeze to land
+  a few percent higher and read the +1.0 % as partly cancelling errors. The quarter could not
+  check this at size 2 (`ccx` rejects the curved size-2 quarter), but at size 1 curved and
+  straight agree within 0.6 % along the whole curve ([Quarter model](#quarter-model)), so the
+  straight sides are not what keeps the whole cap's force low.
 - **Whole cap against quarter.** The whole cap has no symmetry planes, so it can drift: the
   floor centre moves 0.8 mm in y, held only by friction and the soft springs. In `out-73` the
   symmetry planes forbid this. The drift is small next to the 10 mm squeeze.

@@ -330,7 +330,7 @@ The node set `N_F<n>` and the element-face surface `S_F<n>` that `cad_mesh` writ
 _Avoid_: Face groups, physical groups, named selections
 
 **Straight-sided C3D10**:
-A 10-node tetrahedron whose mid-side nodes are the midpoints of its edges, not points on the CAD surface (`cad_mesh` with `straight_sided`). It avoids the negative Jacobians of curved elements on the thin cap wall, at a geometry error of about 0.013 mm at size 2, and is about 4 % softer than the curved mesh in a wall-pressure test.
+A 10-node tetrahedron whose mid-side nodes are the midpoints of its edges, not points on the CAD surface (`cad_mesh` with `straight_sided`). It avoids the negative Jacobians of curved elements on the thin cap wall, at a geometry error of about 0.013 mm at size 2, and was about 4 % softer than the curved mesh in a wall-pressure test at size 2; in the squeeze at size 1 the two agree within 0.6 %.
 _Avoid_: Linear-geometry tet, subparametric element
 
 **Finger pad**:
