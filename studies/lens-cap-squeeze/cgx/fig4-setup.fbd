@@ -1,0 +1,12 @@
+read squeeze.inp inp
+rot y
+rot r 30
+rot u 25
+frame
+zoom 1.1
+plot e Eall
+plus e Epads m
+plus f Swallp y
+plus f Swallm y
+hcpy png
+quit

@@ -1,0 +1,10 @@
+read cap.inp inp
+rot y
+rot r 30
+rot u 25
+frame
+zoom 1.1
+view elem
+plot e all
+hcpy png
+quit

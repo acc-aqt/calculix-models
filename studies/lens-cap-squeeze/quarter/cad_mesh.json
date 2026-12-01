@@ -1,0 +1,30 @@
+{
+  "calls": [
+    {"tool": "cad_mesh", "step_path": "slip-on-cap-73_0.step", "output_path": "quarter/cap-s2.inp", "size": 2, "straight_sided": true,
+     "cut_planes": [{"point": [0, 0, 0], "normal": [-1, 0, 0]}, {"point": [0, 0, 0], "normal": [0, -1, 0]}]},
+    {"tool": "cad_mesh", "step_path": "slip-on-cap-73_0.step", "output_path": "quarter/cap-s1.inp", "size": 1, "straight_sided": true,
+     "cut_planes": [{"point": [0, 0, 0], "normal": [-1, 0, 0]}, {"point": [0, 0, 0], "normal": [0, -1, 0]}]},
+    {"tool": "cad_mesh", "step_path": "slip-on-cap-73_0.step", "output_path": "quarter/cap-s1-curved.inp", "size": 1,
+     "cut_planes": [{"point": [0, 0, 0], "normal": [-1, 0, 0]}, {"point": [0, 0, 0], "normal": [0, -1, 0]}]}
+  ],
+  "meshes": {
+    "cap-s2.inp": {"nodes": 9657, "elements": 4763, "element_types": {"C3D10": 4763}, "bounding_box": {"min": [0, 0, 0], "max": [38.5, 38.5, 20]}, "gmsh_warnings": []},
+    "cap-s1.inp": {"nodes": 46648, "elements": 26299, "element_types": {"C3D10": 26299}, "bounding_box": {"min": [0, 0, 0], "max": [38.5, 38.5, 20]}, "gmsh_warnings": []},
+    "cap-s1-curved.inp": {"nodes": 46648, "elements": 26299, "element_types": {"C3D10": 26299}, "bounding_box": {"min": [0, 0, 0], "max": [38.5, 38.5, 20]},
+                          "gmsh_warnings": ["Warning : Volume mesh: worst distortion = -0.355333 (avg = 0.988363, 19 elements with jac. < 0)"],
+                          "note": "same nodes ids, elements and face sets as cap-s1.inp; only the mid-side nodes on curved faces move"}
+  },
+  "faces": [
+    {"name": "F1", "surface_type": "plane", "area": 1104.466167, "centroid": [15.915494, 15.915494, 0], "normal": [0, 0, -1], "nodes": {"s2": 1425, "s1": 5414}},
+    {"name": "F2", "surface_type": "plane", "cut": true, "area": 112.575088, "centroid": [25.014302, 0, 4.142729], "normal": [0, -1, 0], "nodes": {"s2": 279, "s1": 712}},
+    {"name": "F3", "surface_type": "plane", "cut": true, "area": 112.575088, "centroid": [0, 25.014302, 4.142729], "normal": [-1, 0, 0], "nodes": {"s2": 279, "s1": 712}},
+    {"name": "F4", "surface_type": "torus", "area": 94.098338, "centroid": [24.280107, 24.280107, 0.365661], "nodes": {"s2": 244, "s1": 605}},
+    {"name": "F5", "surface_type": "plane", "area": 1000.982105, "centroid": [15.151551, 15.151551, 2], "normal": [0, 0, 1], "nodes": {"s2": 1316, "s1": 4964}},
+    {"name": "F6", "surface_type": "torus", "area": 71.474285, "centroid": [23.052619, 23.052619, 2.292241], "nodes": {"s2": 299, "s1": 458}},
+    {"name": "F7", "surface_type": "cylinder", "area": 934.545275, "centroid": [23.236622, 23.236622, 10.95], "axis": {"point": [0, 0, 10.95], "direction": [0, 0, -1]}, "radius": 36.5, "nodes": {"s2": 1285, "s1": 4647}},
+    {"name": "F8", "surface_type": "torus", "area": 81.780376, "centroid": [23.446149, 23.446149, 19.674871], "nodes": {"s2": 222, "s1": 592}},
+    {"name": "F9", "surface_type": "plane", "area": 11.780972, "centroid": [23.873298, 23.873298, 20], "normal": [0, 0, 1], "nodes": {"s2": 183, "s1": 360}},
+    {"name": "F10", "surface_type": "torus", "area": 84.769198, "centroid": [24.302939, 24.302939, 19.671112], "nodes": {"s2": 232, "s1": 612}},
+    {"name": "F11", "surface_type": "cylinder", "area": 1094.60942, "centroid": [24.509861, 24.509861, 10.05], "axis": {"point": [0, 0, 10.05], "direction": [0, 0, 1]}, "radius": 38.5, "nodes": {"s2": 1503, "s1": 5457}}
+  ]
+}

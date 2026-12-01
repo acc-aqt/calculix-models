@@ -4,9 +4,10 @@ I am learning the finite element method by building models in [CalculiX](http://
 and checking them. The benchmarks have a known answer, from closed-form beam theory or a
 published NAFEMS reference value, and each one passes or fails against it on a coarse, medium and
 fine mesh. The studies are my own models, built around an engineering question, and verified
-wherever a part of them can be. The first study is a tennis racket impact in explicit dynamics.
-Every model is a small Python harness that writes the deck, runs `ccx` and writes a committed
-report with its figures.
+wherever a part of them can be: a tennis racket impact in explicit dynamics, and an elastomer lens
+cap squeezed between two fingers. Every model is a small Python harness that writes the deck,
+runs `ccx` and writes a committed report with its figures, except the lens cap squeeze: its deck
+is built from a STEP file through the MCP tools, and a pytest checks the committed result.
 
 ![σ_xx on the IPE 200 cantilever in torsion, fine mesh: warping stresses in the flanges](benchmarks/ibeam-torsion/figures/fig5-stress-render.png)
 
@@ -36,6 +37,7 @@ My own models, built around an engineering question, verified or validated where
 | Study | Physics | Stage and verdict | Details |
 |---|---|---|---|
 | Tennis impact | Explicit dynamics of a pre-tensioned racket string bed, later hit by a ball | Stage 1 of 4, the string bed: verified against a tension-net reference, PASS | [README](studies/tennis-impact/README.md), [report](studies/tennis-impact/REPORT.md) |
+| Lens cap squeeze | Nonlinear squeeze of an elastomer cap meshed from its STEP file through the MCP | Finger force at 10 mm squeeze +1.0 % from the hand-scripted quarter-hex model (whole cap, size 2), within the 5 % threshold; a quarter cut with `cad_mesh` gives +2.4 % at size 2 and +0.6 % at size 1 (two sizes, not a full convergence study): the force falls 1.7 % with refinement, towards the hand-scripted result | [README](studies/lens-cap-squeeze/README.md) |
 
 ## What I learned
 
@@ -61,10 +63,17 @@ My own models, built around an engineering question, verified or validated where
   ([ADR 0005](docs/adr/0005-string-bed-as-springa-chains.md)). An explicit run needs its own
   stable time increment (`DIRECT`), a slow ramp and hold for a static answer, and an energy
   balance to trust it.
+- **Lens cap squeeze.** A STEP part can go from file to solved squeeze without a meshing script:
+  the face table names the outer wall and the floor, and the rest follows by name. Thin curved
+  walls need straight-sided C3D10 (curved mid-side nodes gave negative Jacobians), and a whole
+  part without symmetry planes needs soft springs on all six rigid-body motions. `cad_mesh`'s cut
+  planes make the quarter, a quarter of the cost, which makes size 1 affordable: going from one
+  tetrahedron through the wall to two or more lowers the force by 1.7 %, to +0.6 % from the
+  hand-scripted model (two sizes, so a trend rather than a converged value).
 
 ## Workflow
 
-Every model follows the same path:
+Every model but the lens cap squeeze follows the same path:
 
 1. A Python deck generator writes the CalculiX input deck (`.inp`) from a parameters module.
 2. `ccx` solves it.
@@ -72,7 +81,12 @@ Every model follows the same path:
 4. The harness compares them with the reference and writes `REPORT.md`; a figures command writes
    `FIGURES.md` and `figures/`. Both are committed, so they render on GitHub.
 
-Each model runs on three mesh levels, coarse, medium and fine, as a convergence study. A
+The lens cap squeeze takes the other route: `cad_mesh` meshes the STEP file, the faces are
+picked by name from its face table, the deck is put together with `inp_edit`, and `ccx_solve`
+and the `frd_*` tools solve and query it; its README lists every tool call. Instead of three mesh
+levels it has the whole cap at size 2 and a quarter at sizes 2 and 1 for the mesh check.
+
+The other models run on three mesh levels, coarse, medium and fine, as a convergence study. A
 benchmark's verdict is decided on the fine level; each report states its own rule. The terms are
 defined in [GLOSSARY.md](GLOSSARY.md), and the design decisions are recorded in
 [docs/adr/](docs/adr/).

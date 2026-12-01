@@ -1,0 +1,13 @@
+read results/squeeze-s2.frd
+ds 128 e 7
+scal d 1
+view disp
+view elem off
+rot y
+rot l 60
+rot u 35
+frame
+zoom 0.8
+plot fv all
+hcpy png
+quit

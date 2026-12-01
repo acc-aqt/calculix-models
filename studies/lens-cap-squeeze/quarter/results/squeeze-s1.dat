@@ -1,0 +1,333 @@
+
+                        S T E P       1
+
+
+                                INCREMENT     1
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.2000000E-01
+
+    100501 -1.010000E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.2000000E-01
+
+    100501 -1.762909E-02 -3.773203E-06 -3.733256E-04
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.2000000E-01
+
+         1  0.000000E+00  0.000000E+00 -3.733256E-02
+
+                                INCREMENT     2
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.4000000E-01
+
+    100501 -2.020000E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.4000000E-01
+
+    100501 -5.438538E-02  7.068966E-04 -1.187457E-03
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.4000000E-01
+
+         1  0.000000E+00  0.000000E+00 -1.187457E-01
+
+                                INCREMENT     3
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.7000000E-01
+
+    100501 -3.535000E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.7000000E-01
+
+    100501 -1.092161E-01  4.675384E-03 -2.400529E-03
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.7000000E-01
+
+         1  0.000000E+00  0.000000E+00 -2.400529E-01
+
+                                INCREMENT     4
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.1150000E+00
+
+    100501 -5.807500E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.1150000E+00
+
+    100501 -1.900190E-01  1.758013E-02 -4.236169E-03
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.1150000E+00
+
+         1  0.000000E+00  0.000000E+00 -4.236169E-01
+
+                                INCREMENT     5
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.1650000E+00
+
+    100501 -8.332500E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.1650000E+00
+
+    100501 -2.981153E-01  5.393570E-02 -6.326154E-03
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.1650000E+00
+
+         1  0.000000E+00  0.000000E+00 -6.326154E-01
+
+                                INCREMENT     6
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.2150000E+00
+
+    100501 -1.085750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.2150000E+00
+
+    100501 -4.157166E-01  5.139495E-02 -8.569330E-03
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.2150000E+00
+
+         1  0.000000E+00  0.000000E+00 -8.569330E-01
+
+                                INCREMENT     7
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.2650000E+00
+
+    100501 -1.338250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.2650000E+00
+
+    100501 -5.176176E-01  7.118604E-02 -1.089567E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.2650000E+00
+
+         1  0.000000E+00  0.000000E+00 -1.089567E+00
+
+                                INCREMENT     8
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.3150000E+00
+
+    100501 -1.590750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.3150000E+00
+
+    100501 -6.163498E-01  8.478706E-02 -1.320353E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.3150000E+00
+
+         1  0.000000E+00  0.000000E+00 -1.320353E+00
+
+                                INCREMENT     9
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.3650000E+00
+
+    100501 -1.843250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.3650000E+00
+
+    100501 -7.135233E-01  1.031651E-01 -1.551398E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.3650000E+00
+
+         1  0.000000E+00  0.000000E+00 -1.551400E+00
+
+                                INCREMENT    10
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.4150000E+00
+
+    100501 -2.095750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.4150000E+00
+
+    100501 -8.307382E-01  1.360900E-01 -1.786106E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.4150000E+00
+
+         1  0.000000E+00  0.000000E+00 -1.786106E+00
+
+                                INCREMENT    11
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.4650000E+00
+
+    100501 -2.348250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.4650000E+00
+
+    100501 -9.866983E-01  1.602671E-01 -2.039106E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.4650000E+00
+
+         1  0.000000E+00  0.000000E+00 -2.039106E+00
+
+                                INCREMENT    12
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.5150000E+00
+
+    100501 -2.600750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.5150000E+00
+
+    100501 -1.123495E+00  1.222892E-01 -2.310438E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.5150000E+00
+
+         1  0.000000E+00  0.000000E+00 -2.310438E+00
+
+                                INCREMENT    13
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.5650000E+00
+
+    100501 -2.853250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.5650000E+00
+
+    100501 -1.231389E+00  1.300974E-01 -2.591382E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.5650000E+00
+
+         1  0.000000E+00  0.000000E+00 -2.591382E+00
+
+                                INCREMENT    14
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.6150000E+00
+
+    100501 -3.105750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.6150000E+00
+
+    100501 -1.333998E+00  1.331762E-01 -2.875104E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.6150000E+00
+
+         1  0.000000E+00  0.000000E+00 -2.875104E+00
+
+                                INCREMENT    15
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.6650000E+00
+
+    100501 -3.358250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.6650000E+00
+
+    100501 -1.455706E+00  1.497005E-01 -3.163753E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.6650000E+00
+
+         1  0.000000E+00  0.000000E+00 -3.163753E+00
+
+                                INCREMENT    16
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.7150000E+00
+
+    100501 -3.610750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.7150000E+00
+
+    100501 -1.636084E+00  1.824250E-01 -3.480085E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.7150000E+00
+
+         1  0.000000E+00  0.000000E+00 -3.480085E+00
+
+                                INCREMENT    17
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.7650000E+00
+
+    100501 -3.863250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.7650000E+00
+
+    100501 -1.811278E+00  1.252755E-01 -3.813657E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.7650000E+00
+
+         1  0.000000E+00  0.000000E+00 -3.813657E+00
+
+                                INCREMENT    18
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.8150000E+00
+
+    100501 -4.115750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.8150000E+00
+
+    100501 -1.934437E+00  1.139825E-01 -4.159220E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.8150000E+00
+
+         1  0.000000E+00  0.000000E+00 -4.159220E+00
+
+                                INCREMENT    19
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.8650000E+00
+
+    100501 -4.368250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.8650000E+00
+
+    100501 -2.034662E+00  1.156450E-01 -4.504678E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.8650000E+00
+
+         1  0.000000E+00  0.000000E+00 -4.504678E+00
+
+                                INCREMENT    20
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.9150000E+00
+
+    100501 -4.620750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.9150000E+00
+
+    100501 -2.149319E+00  1.233079E-01 -4.857846E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.9150000E+00
+
+         1  0.000000E+00  0.000000E+00 -4.857846E+00
+
+                                INCREMENT    21
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.9650000E+00
+
+    100501 -4.873250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.9650000E+00
+
+    100501 -2.318401E+00  1.227970E-01 -5.242232E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.9650000E+00
+
+         1  0.000000E+00  0.000000E+00 -5.242232E+00
+
+                                INCREMENT    22
+
+
+ displacements (vx,vy,vz) for set NFING and time  0.1000000E+01
+
+    100501 -5.050000E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NFING and time  0.1000000E+01
+
+    100501 -2.437306E+00  9.337323E-02 -5.520317E-02
+
+ displacements (vx,vy,vz) for set NSPRING and time  0.1000000E+01
+
+         1  0.000000E+00  0.000000E+00 -5.520317E+00

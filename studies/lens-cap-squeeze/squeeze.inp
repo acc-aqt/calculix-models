@@ -1,0 +1,89 @@
+** Lens cap squeezed between two fingers, STEP route: the whole cap (cad_mesh, C3D10), rigid pads at +x and -x
+*INCLUDE, INPUT=cap.inp
+*MATERIAL, NAME=TPU95A
+*HYPERELASTIC, NEO HOOKE
+4.3919, 0.00923
+*DENSITY
+1.2e-9
+*SOLID SECTION, ELSET=Eall, MATERIAL=TPU95A
+** Two rigid finger pads (pads.fbd through cgx_run_batch), as in lens-cap-design out-73
+*INCLUDE, INPUT=pads.inp
+*INCLUDE, INPUT=pad1.nam
+*INCLUDE, INPUT=pad2.nam
+*INCLUDE, INPUT=pad1.sur
+*INCLUDE, INPUT=pad2.sur
+** The outer wall S_F3 split at x = 0 into the halves each pad presses (mesh_select)
+*INCLUDE, INPUT=wall-p.sur
+*INCLUDE, INPUT=wall-m.sur
+** Reference and rotation nodes of the pad at +x (Nfingp) and at -x (Nfingm)
+*NODE, NSET=Nfingp
+40501, 38.55, 0., 11.5
+*NODE, NSET=Nfingm
+40503, -38.55, 0., 11.5
+*NODE, NSET=Nrot
+40502, 38.55, 0., 11.5
+40504, -38.55, 0., 11.5
+*MATERIAL, NAME=PAD
+*ELASTIC
+210000., 0.3
+*DENSITY
+7.85e-9
+*SOLID SECTION, ELSET=Epads, MATERIAL=PAD
+*RIGID BODY, NSET=Npad1, REF NODE=40501, ROT NODE=40502
+*RIGID BODY, NSET=Npad2, REF NODE=40503, ROT NODE=40504
+** Soft 0.01 N/mm springs on floor nodes of N_F1 that only remove the free rigid-body
+** motion before the pads grip: node 4001 at the floor centre in x, y and z, node 4501
+** near (20, 0, 0) in y and z, node 4289 near (0, 20, 0) in z
+*NSET, NSET=Nspring
+4001, 4501, 4289
+*ELEMENT, TYPE=SPRING1, ELSET=Espringx
+30001, 4001
+*ELEMENT, TYPE=SPRING1, ELSET=Espringy
+30002, 4001
+30003, 4501
+*ELEMENT, TYPE=SPRING1, ELSET=Espringz
+30004, 4001
+30005, 4501
+30006, 4289
+*SPRING, ELSET=Espringx
+1
+0.01
+*SPRING, ELSET=Espringy
+2
+0.01
+*SPRING, ELSET=Espringz
+3
+0.01
+*SURFACE INTERACTION, NAME=FINGER
+*SURFACE BEHAVIOR, PRESSURE-OVERCLOSURE=LINEAR
+1000.
+*FRICTION
+0.5, 100.
+*CONTACT PAIR, INTERACTION=FINGER, TYPE=SURFACE TO SURFACE
+Swallp, Spadp
+*CONTACT PAIR, INTERACTION=FINGER, TYPE=SURFACE TO SURFACE
+Swallm, Spadm
+*BOUNDARY
+Nfingp, 2, 3
+Nfingm, 2, 3
+Nrot, 1, 3
+** Each pad travels 5.05 mm towards the axis: the 0.05 mm gap, then 10 mm of squeeze
+*STEP, NLGEOM, INC=500
+*STATIC
+0.02, 1., 1e-6, 0.05
+*BOUNDARY
+Nfingp, 1, 1, -5.05
+Nfingm, 1, 1, 5.05
+*NODE PRINT, NSET=Nfingp, FREQUENCY=1
+U, RF
+*NODE PRINT, NSET=Nfingm, FREQUENCY=1
+U, RF
+*NODE PRINT, NSET=Nspring, FREQUENCY=1
+U
+*NODE FILE
+U, RF
+*EL FILE
+S, E
+*CONTACT FILE
+CDIS, CSTR
+*END STEP

@@ -1,0 +1,15 @@
+# Run directories of the calculix MCP (Gmsh and ccx runs)
+.calculix-mcp/
+
+# Element-size trials (meshes, decks and node sets made while choosing the size)
+trial/
+
+# cgx output when a render script is run by hand
+hcpy_*.png
+
+# Solver results too large to commit (the squeeze .frd is about 300 MB); results/squeeze.dat is committed
+results/*.frd
+quarter/results/*.frd
+
+# The curved size-1 quarter mesh (about 5 MB); made again from the call in quarter/cad_mesh.json
+quarter/cap-s1-curved.inp

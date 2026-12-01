@@ -1,0 +1,14 @@
+read squeeze-s2.inp inp
+rot y
+rot l 60
+rot u 35
+frame
+zoom 0.8
+plot e Eall
+plus e Epad m
+plus f S_F11 y
+plus f S_F3 r
+plus f S_F2 b
+plus n Nspring k 20
+hcpy png
+quit
