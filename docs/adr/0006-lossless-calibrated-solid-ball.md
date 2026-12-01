@@ -30,7 +30,7 @@ ccx 2.24 rules out the obvious models in an explicit step:
 
 ## Consequences
 
-- The ball is statically right but dynamically too soft. A real ball is about three times stiffer in an impact than in the squeeze (Cross 1999), so the model's contact time and peak force are reported against Cross's 4–4.5 ms for information only.
+- The ball matches the static test but not the shape of a real ball's force–deformation curve. A real ball is about three times stiffer in an impact than in the squeeze (Cross 1999), while a solid sphere stiffens with compression as Hertz's d^1.5. In the drop run the model's ball closes by about 10 mm and stays on the plate for 3.4–3.5 ms, shorter than Cross's 4–4.5 ms. Contact time and peak force are reported for information only.
 - The drop run's COR sits near 1, far above the ITF band; the README says what a real ball loses.
 - In stage 4 the losses come only from the frame's recoil and the energy left in the strings and frame. The apparent COR map keeps its shape but sits higher than measured values.
 - A lossy ball would need α switched on and off between separate runs, for example through `*RESTART`. That was not tried.
