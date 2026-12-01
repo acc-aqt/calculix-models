@@ -35,7 +35,7 @@ My own models, built around an engineering question, verified or validated where
 
 | Study | Physics | Stage and verdict | Details |
 |---|---|---|---|
-| Tennis impact | Explicit dynamics of a pre-tensioned racket string bed, later hit by a ball | Stage 1 of 4, the string bed: verified against a tension-net reference, PASS | [README](studies/tennis-impact/README.md), [report](studies/tennis-impact/REPORT.md) |
+| Tennis impact | Explicit dynamics of a pre-tensioned racket string bed and a rubber ball, later hitting it | Stage 1 of 4, the string bed: verified against a tension-net reference, PASS. Stage 2, the ball: calibrated to the ITF forward-deformation band, PASS | [README](studies/tennis-impact/README.md), [stage-1 report](studies/tennis-impact/REPORT.md), [stage-2 report](studies/tennis-impact/REPORT-stage2.md) |
 
 ## What I learned
 
@@ -61,6 +61,12 @@ My own models, built around an engineering question, verified or validated where
   ([ADR 0005](docs/adr/0005-string-bed-as-springa-chains.md)). An explicit run needs its own
   stable time increment (`DIRECT`), a slow ramp and hold for a static answer, and an energy
   balance to trust it.
+- **Tennis impact, stage 2.** A real ball is hollow, pressurised and lossy, and ccx 2.24
+  explicit can model none of that: shells are expanded, there is no gas cavity, and the only
+  damping, Rayleigh α, slows the ball in flight as much as in the contact. So the ball is a
+  lossless solid sphere calibrated to the ITF squeeze test
+  ([ADR 0006](docs/adr/0006-lossless-calibrated-solid-ball.md)). Calibrated statically, it still
+  leaves the plate sooner than a real ball, because a solid sphere stiffens as it squashes.
 
 ## Workflow
 
