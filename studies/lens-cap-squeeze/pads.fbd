@@ -1,0 +1,28 @@
+# Two rigid finger pads, as in lens-cap-design out-73: face curved in z with radius 10 mm,
+# 15 mm tall centred at z = 11.5, 24 mm wide (y -12..12), 2 mm thick, 0.05 mm off the
+# outer wall (R 38.5). Pad 1 at +x, pad 2 its copy turned 180 degrees about z.
+# Numbered from node 40001 and element 20001, clear of cap.inp.
+asgn n 40001
+asgn e 20001
+pnt pc 48.55 -12 11.5
+pnt pb 50.55 -12 11.5
+pnt f1 41.935622 -12 4
+pnt f2 41.935622 -12 19
+pnt b1 43.935622 -12 4
+pnt b2 43.935622 -12 19
+line lf f1 f2 pc 12
+line lb b1 b2 pb 12
+line l1 f1 b1 1
+line l2 f2 b2 1
+surf s1 blend lf l2 lb l1
+seta prof s s1
+swep prof prof2 tra 0 24 0 8
+seta pad1 b all
+elty pad1 he8
+mesh pad1
+copy pad1 pad2 rot z 180
+comp pad1 d
+comp pad2 d
+send all abq
+send pad1 abq nam
+send pad2 abq nam

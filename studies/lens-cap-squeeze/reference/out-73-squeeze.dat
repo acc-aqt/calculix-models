@@ -1,0 +1,333 @@
+
+                        S T E P       1
+
+
+                                INCREMENT     1
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.2000000E-01
+
+     12108 -1.010000E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.2000000E-01
+
+     12108 -1.766818E-02  3.453180E-04 -3.623649E-04
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.2000000E-01
+
+      9088  0.000000E+00  0.000000E+00 -3.623649E-02
+
+                                INCREMENT     2
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.4000000E-01
+
+     12108 -2.020000E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.4000000E-01
+
+     12108 -5.409866E-02  1.591457E-03 -1.204710E-03
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.4000000E-01
+
+      9088  0.000000E+00  0.000000E+00 -1.204710E-01
+
+                                INCREMENT     3
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.7000000E-01
+
+     12108 -3.535000E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.7000000E-01
+
+     12108 -1.073588E-01  3.733106E-03 -2.428958E-03
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.7000000E-01
+
+      9088  0.000000E+00  0.000000E+00 -2.428958E-01
+
+                                INCREMENT     4
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.1150000E+00
+
+     12108 -5.807500E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.1150000E+00
+
+     12108 -1.879156E-01  1.665606E-02 -4.267334E-03
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.1150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -4.267318E-01
+
+                                INCREMENT     5
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.1650000E+00
+
+     12108 -8.332500E-01  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.1650000E+00
+
+     12108 -2.988531E-01  4.342602E-02 -6.400141E-03
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.1650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -6.400141E-01
+
+                                INCREMENT     6
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.2150000E+00
+
+     12108 -1.085750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.2150000E+00
+
+     12108 -4.056208E-01  5.200557E-02 -8.634537E-03
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.2150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -8.634536E-01
+
+                                INCREMENT     7
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.2650000E+00
+
+     12108 -1.338250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.2650000E+00
+
+     12108 -5.004079E-01  6.507955E-02 -1.091917E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.2650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -1.091917E+00
+
+                                INCREMENT     8
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.3150000E+00
+
+     12108 -1.590750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.3150000E+00
+
+     12108 -5.975385E-01  1.177375E-01 -1.315255E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.3150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -1.315255E+00
+
+                                INCREMENT     9
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.3650000E+00
+
+     12108 -1.843250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.3650000E+00
+
+     12108 -7.033052E-01  1.715133E-01 -1.545985E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.3650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -1.545985E+00
+
+                                INCREMENT    10
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.4150000E+00
+
+     12108 -2.095750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.4150000E+00
+
+     12108 -8.416007E-01  1.872663E-01 -1.787554E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.4150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -1.787554E+00
+
+                                INCREMENT    11
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.4650000E+00
+
+     12108 -2.348250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.4650000E+00
+
+     12108 -9.689673E-01  1.562226E-01 -2.047371E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.4650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -2.047408E+00
+
+                                INCREMENT    12
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.5150000E+00
+
+     12108 -2.600750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.5150000E+00
+
+     12108 -1.074414E+00  1.512069E-01 -2.314910E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.5150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -2.314910E+00
+
+                                INCREMENT    13
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.5650000E+00
+
+     12108 -2.853250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.5650000E+00
+
+     12108 -1.178105E+00  1.471331E-01 -2.581930E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.5650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -2.581930E+00
+
+                                INCREMENT    14
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.6150000E+00
+
+     12108 -3.105750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.6150000E+00
+
+     12108 -1.313186E+00  1.853395E-01 -2.859253E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.6150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -2.859253E+00
+
+                                INCREMENT    15
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.6650000E+00
+
+     12108 -3.358250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.6650000E+00
+
+     12108 -1.481375E+00  1.864055E-01 -3.160191E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.6650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -3.160191E+00
+
+                                INCREMENT    16
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.7150000E+00
+
+     12108 -3.610750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.7150000E+00
+
+     12108 -1.631178E+00  1.489423E-01 -3.479226E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.7150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -3.479226E+00
+
+                                INCREMENT    17
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.7650000E+00
+
+     12108 -3.863250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.7650000E+00
+
+     12108 -1.742640E+00  1.388384E-01 -3.805410E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.7650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -3.805398E+00
+
+                                INCREMENT    18
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.8150000E+00
+
+     12108 -4.115750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.8150000E+00
+
+     12108 -1.850726E+00  1.453938E-01 -4.135050E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.8150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -4.135060E+00
+
+                                INCREMENT    19
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.8650000E+00
+
+     12108 -4.368250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.8650000E+00
+
+     12108 -2.005090E+00  1.552750E-01 -4.489412E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.8650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -4.489412E+00
+
+                                INCREMENT    20
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.9150000E+00
+
+     12108 -4.620750E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.9150000E+00
+
+     12108 -2.181805E+00  1.333930E-01 -4.865187E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.9150000E+00
+
+      9088  0.000000E+00  0.000000E+00 -4.865187E+00
+
+                                INCREMENT    21
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.9650000E+00
+
+     12108 -4.873250E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.9650000E+00
+
+     12108 -2.341835E+00  8.236465E-02 -5.252089E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.9650000E+00
+
+      9088  0.000000E+00  0.000000E+00 -5.252089E+00
+
+                                INCREMENT    22
+
+
+ displacements (vx,vy,vz) for set NREF and time  0.1000000E+01
+
+     12108 -5.050000E+00  0.000000E+00  0.000000E+00
+
+ forces (fx,fy,fz) for set NREF and time  0.1000000E+01
+
+     12108 -2.421986E+00  6.117421E-02 -5.524339E-02
+
+ displacements (vx,vy,vz) for set NANCHOR and time  0.1000000E+01
+
+      9088  0.000000E+00  0.000000E+00 -5.524339E+00

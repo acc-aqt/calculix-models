@@ -1,0 +1,25 @@
+# Half a rigid finger pad for the quarter cap (y >= 0), as in lens-cap-design out-73:
+# face curved in z with radius 10 mm, 15 mm tall centred at z = 11.5, 12 mm wide (y 0..12),
+# 2 mm thick, 0.05 mm off the outer wall (R 38.5) at +x.
+# Numbered from node 100001 and element 50001, clear of the quarter meshes at sizes 2 and 1.
+asgn n 100001
+asgn e 50001
+pnt pc 48.55 0 11.5
+pnt pb 50.55 0 11.5
+pnt f1 41.935622 0 4
+pnt f2 41.935622 0 19
+pnt b1 43.935622 0 4
+pnt b2 43.935622 0 19
+line lf f1 f2 pc 12
+line lb b1 b2 pb 12
+line l1 f1 b1 1
+line l2 f2 b2 1
+surf s1 blend lf l2 lb l1
+seta prof s s1
+swep prof prof2 tra 0 12 0 4
+seta pad b all
+elty pad he8
+mesh pad
+comp pad d
+send all abq
+send pad abq nam
