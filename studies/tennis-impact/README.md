@@ -1,7 +1,7 @@
 # Tennis impact study: string bed and ball
 
-A pre-tensioned racket string bed, solved in explicit time with CalculiX `ccx` 2.24
-(`*DYNAMIC, EXPLICIT`). This is a study, not a benchmark: it is built around an engineering
+A pre-tensioned racket string bed and a tennis ball, solved in explicit time with CalculiX
+`ccx` 2.24 (`*DYNAMIC, EXPLICIT`). This is a study, not a benchmark: it is built around an engineering
 question of its own, a tennis ball hitting a stringed racket, and the full impact has no known
 answer to check against. Stage 1 has a verification step instead: the string bed is checked
 against a tension-net reference, a small numpy model of the same string bed that doesn't use
@@ -22,7 +22,7 @@ racket the ball bounces best, and gets there in four stages. Stages 1 and 2 are 
   [ADR 0006](../../docs/adr/0006-lossless-calibrated-solid-ball.md) for why the ball is solid
   and lossless.
 
-## The model
+## Stage 1: the string bed model
 
 - **Units.** N, mm, s, tonne (t), MPa, so densities are in t/mm³. Unlike the static benchmarks,
   this study has mass, so the tonne matters: 1 N = 1 t·mm/s².
@@ -150,7 +150,7 @@ spring curve up by 2.5 N, 1 % of T₀, so the strings sit at 252.5 N, and this t
 guard. The other runs the coarse free vibration at Δt = 1.6 × Δt_crit. Δt_crit is within 1.5×
 of the exact limit on coarse, so this steps past it, and the energy-drift guard trips.
 
-## Results
+## Stage-1 results
 
 From the committed [REPORT.md](REPORT.md) (ccx 2.24, all three levels):
 
@@ -174,11 +174,202 @@ load and f₁ = (1/2L)·√(T/μ) once the string has enough segments (`tests/te
 the probes, a single 300 mm string of 30 SPRINGA segments in ccx gave f₁ = 675.7 Hz against the
 formula's 677.5 Hz, and its end tension stayed at 250.0 N.
 
+## Stage 2: the ball
+
+A tennis ball on its own, before it hits anything that moves: squeezed slowly between two
+plates to calibrate it, and dropped onto one plate to see how it bounces. Both are explicit runs
+of the same ball, with the same choices as stage 1: `DIRECT`, NLGEOM, a computed critical time
+increment and sanity guards. The spec is
+[issue #50](https://github.com/acc-aqt/calculix-models/issues/50), the numbers are in
+[REPORT-stage2.md](REPORT-stage2.md), and
+[ADR 0006](../../docs/adr/0006-lossless-calibrated-solid-ball.md) records why the ball is solid,
+calibrated and lossless.
+
+### The ball model
+
+- **Ball.** A full solid sphere, d = 67 mm and m = 57.7 g, the middle of the ITF ranges
+  (6.54–6.86 cm, 56.0–59.4 g). The density is set per mesh level so that the meshed volume
+  carries exactly this mass.
+- **Mesh.** A spherified cube of C3D8 elements: an inner cube of half-width 0.45 R, wrapped by
+  six curved blocks whose outer nodes lie on the sphere. The mesh levels are named by the
+  elements along the inner cube's edge: coarse 4/edge (256 elements, 321 nodes), medium 8/edge
+  (2048, 2273) and fine 12/edge (6912, 7393). The elements are fully integrated, because C3D8R
+  hourglassed under node contact in the stage-1 probes. The nodal masses are lumped by diagonal
+  scaling.
+- **Rubber.** Compressible Neo-Hooke, ν = 0.45, E = 1.411 MPa from the Hertz calibration below.
+  No damping of any kind.
+- **Plates.** Two C3D8 slabs, 67 mm square and 5 mm thick, with every node prescribed: the fixed
+  plate under the ball is held, and the pushing plate over it moves down in the squeeze run.
+- **Contact.** Node-to-surface penalty contact, the ball's surface nodes as slaves on the plate
+  faces, with a linear pressure-overclosure K = 10 × E / h, h the mean edge of the ball's
+  surface faces. Dividing by h keeps each node's contact spring of the same order as the
+  element under it on every mesh level.
+- **Time increment.** Δt_crit is the smaller of two limits: the element limit, the smallest
+  L_e / c with c the rubber's dilatational wave speed, and the contact limit, the smallest
+  2·√(m / 2k) over the surface nodes with k the node's penalty spring. The runs use
+  Δt = 0.5 × Δt_crit:
+
+| Mesh level | Nodes | Elements | Δt (s) | Δt_crit (s) | Element limit (s) | Contact limit (s) |
+|---|---:|---:|---:|---:|---:|---:|
+| coarse | 321 | 256 | 1.678e-05 | 3.355e-05 | 3.355e-05 | 3.453e-05 |
+| medium | 2273 | 2048 | 6.959e-06 | 1.392e-05 | 1.392e-05 | 1.723e-05 |
+| fine | 7393 | 6912 | 4.148e-06 | 8.295e-06 | 8.295e-06 | 1.147e-05 |
+
+On every level the element limit is the smaller one, but on coarse the contact limit is only
+3 % above it, so a stiffer penalty would take over there.
+
+![Figure 7, fine 12/edge: Ball between the plates](figures/fig7-ball-fine.png)
+
+*The fine ball between the plates of the squeeze run, cut through its pole
+([FIGURES.md](FIGURES.md), figure 7).*
+
+### Why a solid, calibrated sphere
+
+A real ball is a hollow rubber shell about 3 mm thick, pressurised to about 1 bar over ambient
+(or not at all, for a pressureless ball), under a felt cover. None of that fits in an explicit
+ccx 2.24 run. Shells are expanded into C3D20R bricks tied by MPCs, like the stage-1 trusses, and
+the explicit step rejects them. A hollow wall of solid elements would need several tiny elements
+through 3 mm, so a tiny stable increment, and ccx has no gas-filled cavity whose pressure
+follows the enclosed volume. So the ball is solid, and what it should match is calibrated in:
+its static stiffness, through the ITF forward-deformation test.
+
+### Why lossless
+
+A real ball loses about 45 % of its energy in a bounce, mostly through hysteresis in the rubber.
+ccx 2.24 explicit has no viscoelastic material, no dashpots and no contact damping, and allows
+only mass-proportional Rayleigh damping: β must be 0. The α that is left damps the whole run,
+not just the contact, so it also slows the ball in free flight (see the
+[gotchas](#gotchas-found-probing-ccx-224)). So the ball has no losses at all, and the drop run
+checks that it keeps its energy. In stage 4 the losses that matter come from the frame recoiling
+and the energy left in the strings, which is what the apparent COR map is about; the map will
+just sit higher than measured values.
+
+### The Hertz calibration and the squeeze check
+
+The ITF forward-deformation test squeezes the ball between two plates under 8.165 kg (80 N) and
+allows 5.6–7.4 mm. The modulus is calibrated to the middle, 6.5 mm, with Hertz for a sphere
+between two rigid plates: each contact closes by d/2, so F = 4/3 · E/(1 − ν²) · √R · (d/2)^1.5,
+which gives E = 1.411 MPa.
+
+The squeeze run checks that in ccx. The ball sits on the fixed plate, and the pushing plate
+moves down at a constant speed over 10 squeeze periods, so the ball deforms quasi-statically.
+The deformation is how far the ball's two poles have closed, read where the fixed plate's
+reaction first reaches 80 N. This is the stage-2 verdict:
+
+| Mesh level | Deformation at 80 N (mm) | ITF band (mm) | Inside |
+|---|---:|---:|---|
+| coarse | 6.66 | 5.6–7.4 | yes |
+| medium | 5.99 | 5.6–7.4 | yes |
+| fine | 5.93 | 5.6–7.4 | yes |
+
+The meshed ball comes out stiffer than Hertz, more so the finer the mesh. At 6.5 mm the contact
+radius is about 0.3 R, past Hertz's small-contact assumption. The fine ball's 5.93 mm sits
+near the low edge of the band; scaling E by about 0.8 would centre it on 6.5 mm. It is inside
+the band on every level, so the modulus is left as Hertz gives it, and the calibration stays a
+formula rather than a fitted number.
+
+One caveat on the comparison. The ITF rules give only the band. The test itself, on a Stevens
+machine or its successors, is commonly described as the reading under 18 lb (8.165 kg) minus the
+reading under a 3.5 lb preload (for example in US patent
+[5,209,471](https://patents.google.com/patent/US5209471A/en)). The squeeze run measures from
+first touch. Measured from the 15.6 N preload instead, the squeeze curve gives 4.14, 3.95 and 4.00 mm on
+coarse, medium and fine, below the band: a solid Hertzian ball takes about a third of its 80 N
+deformation under the first 15.6 N. A real hollow ball is closer to linear, so the preload takes
+less off it. The verdict uses the deformation from first touch, as the spec does.
+
+![Figure 8, fine 12/edge: Squeeze run at 80 N](figures/fig8-squeeze-fine.png)
+
+*The fine ball at 80 N, coloured by von Mises stress and seen from below with the plates hidden
+([FIGURES.md](FIGURES.md), figure 8).*
+
+### The drop run: COR, contact time and peak force
+
+The ITF rebound test drops the ball from 254 cm onto a granite block and asks for a rebound of
+135–147 cm, a COR of 0.73–0.76. The drop run skips the fall: the ball starts 1 mm above the
+fixed plate at 7.05 m/s, with no gravity, and runs until it has left the plate again. Its
+numbers are for information only, outside the verdict:
+
+| Mesh level | Rebound speed (m/s) | COR | Contact time (ms) | Peak contact force (N) | Energy drift (%) | Penetration (mm) | Penetration tolerance (mm) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| coarse | 6.78 | 0.961 | 3.49 | 479 | 0.37 | 0.65 | 1.81 |
+| medium | 6.88 | 0.975 | 3.42 | 492 | 0.22 | 0.42 | 0.91 |
+| fine | 6.90 | 0.979 | 3.40 | 440 | 0.20 | 0.26 | 0.61 |
+
+- **COR.** The ball has no losses, so its COR is close to 1, far above the ITF band. It is not
+  exactly 1 because the rebound speed is the speed of the ball's centre of mass, and some of the
+  impact energy is still ringing in the ball as vibration when it lifts off. The energy-drift
+  guard shows that the energy is all still there.
+- **Contact time.** Cross measured about 4–4.5 ms for a real ball on a rigid surface. The spec
+  expected the statically calibrated ball to stay on the plate longer, about 6–7 ms, because a
+  real ball is about three times stiffer in an impact than in a slow squeeze: a linear spring of
+  the static 12.3 N/mm would give π·√(m/k) = 6.8 ms. The model's ball is shorter instead,
+  3.49, 3.42 and 3.40 ms on coarse, medium and fine. A solid sphere is not a linear spring: its force grows
+  as d^1.5, and in the drop it closes by about 10 mm, well past the 6.5 mm it was calibrated
+  at, so its stiffness during the impact is far above the static 12.3 N/mm. Hertz for the
+  calibrated E predicts 3.87 ms at 7.05 m/s, and the meshed ball, stiffer than Hertz in the
+  squeeze, is shorter still. So the static calibration doesn't make the ball too slow; it gets
+  the shape of the force–deformation curve wrong, and the contact time comes out
+  about 15 % short of Cross's lower value.
+- **Peak force.** The largest total contact force on the fixed plate, 479, 492 and 440 N on coarse, medium
+  and fine. The report reads it at every increment, from a separate force-only job (see the
+  [gotchas](#gotchas-found-probing-ccx-224)). Figure 9 shows the ball at the drop run's printed
+  frame with the largest force, so its caption can quote a lower value, for example 469 N
+  against the report's 479 N on coarse.
+- **Penetration.** The penetration guard allows 0.15 h of penalty-contact penetration. On fine
+  at the peak force, the pole node sits 0.06 mm above the plate while its neighbours press
+  0.1–0.26 mm into it: the contact patch is flat and its pressure spread, and the pole does not
+  have to be its deepest point.
+
+![Figure 9, fine 12/edge: Drop run at maximum compression](figures/fig9-drop-fine.png)
+
+*The fine ball at maximum compression in the drop run, coloured by von Mises stress
+([FIGURES.md](FIGURES.md), figure 9).*
+
+### Run cost, for sizing the stage-4 grid
+
+Stage 4 solves one impact per point of a grid on the string bed, so the cost of one ball impact
+sets how fine that grid can be. These are the increments and wall times of the committed run,
+on an Apple M2 Pro running one ccx job at a time; the drop run's wall time includes its
+force-only job. Wall times move by tens of percent with the machine's other load, so read them
+as an order of magnitude:
+
+| Mesh level | Run | Increments | Wall time (s) |
+|---|---|---:|---:|
+| coarse | squeeze | 6621 | 29.7 |
+| coarse | drop | 470 | 5.2 |
+| medium | squeeze | 15963 | 407.3 |
+| medium | drop | 1133 | 72.5 |
+| fine | squeeze | 26783 | 2162.9 |
+| fine | drop | 1901 | 389.9 |
+
+The drop run is the one to scale from: a stage-4 impact is the same ball hitting a bed of
+springs, with Δt set by the ball and a contact a few milliseconds long, so it needs increments
+of the same order as the drop run. One drop takes about 5 s on coarse, 1.2 minutes on medium and
+6.5 minutes on fine. A grid of 30 impact points would take about 40 minutes with the medium ball
+and about 3 hours with the fine one, before the cost of the string bed and frame. The medium
+ball's squeeze deformation, COR and contact time are within 0.06 mm, 0.004 and 0.02 ms of the
+fine ball's, so the medium ball is the likely choice for the grid, with the fine ball at a few
+points to check it.
+
+### Stage-2 verdict
+
+The ITF forward-deformation check is the stage-2 verdict, and it is **PASS**: on every
+level the squeeze deformation at 80 N is inside 5.6–7.4 mm. There is no verdict unless all three
+levels were run. The drop run's guards held on every level; its COR, contact time and peak force
+are for information.
+
+The ITF values were checked against the current rules,
+[the ITF Rules of Tennis 2026](https://www.itftennis.com/media/7221/2026-rules-of-tennis-english.pdf),
+Appendix I, for a Type 2 (medium) ball: mass 56.0–59.4 g, size 6.54–6.86 cm, rebound 135–147 cm
+and forward deformation 0.56–0.74 cm. The drop height of 254 cm onto a granite block is from the
+ITF's [ball approval tests](https://www.itftennis.com/media/2100/balls-ball-approval-tests.pdf);
+the 8.165 kg load and the preload are from secondary sources.
+
 ## Gotchas found probing ccx 2.24
 
-These are why the model looks the way it does. Issue #39 records all three, and it is also
-where the stage-2 ball is required to be solid elements. ADR 0005 records the first two, the
-T3D2 expansion and the thermal pre-tension.
+These are why the model looks the way it does. Issue #39 records the first three, and it is
+also where the stage-2 ball is required to be solid elements. ADR 0005 records the first two,
+the T3D2 expansion and the thermal pre-tension; ADR 0006 records why the ball is lossless.
 
 - **T3D2 trusses don't work in an explicit step.** ccx expands every T3D2 truss into C3D20R
   bricks tied to the truss nodes by mean-rotation MPCs. The explicit procedure rejects them with
@@ -191,15 +382,52 @@ T3D2 expansion and the thermal pre-tension.
 - **C3D8R hourglasses under node contact.** In the probes, C3D8R rubber under node-to-surface
   contact from string nodes went unstable through hourglassing, and a smaller increment did not
   help. C3D8 stayed stable. Stages 2 and 3 start from C3D8.
+- **Rayleigh α can't be limited to the contact.** ccx 2.24 explicit allows only
+  mass-proportional damping (`*DAMPING, ALPHA=α, BETA=0`), and the damping probe
+  ([#65](https://github.com/acc-aqt/calculix-models/issues/65)) found that the card is not a
+  step setting: the last `*DAMPING` card in the deck sets α for the whole run, from t = 0,
+  whatever step it is in. With the coarse drop run split into a flight step, a contact step and
+  a flight step, `*DAMPING` only in the contact step also slowed the ball in the first step, an
+  `ALPHA=0` card in the last step switched the damping off everywhere, and α = 200 in the
+  contact step with α = 50 after it ran exactly as α = 50 throughout. So α damps the whole run,
+  and the ball loses a fraction α of its speed per second in free flight:
+
+  | α (1/s) | COR at lift-off | Flight slowdown | Increments, wall time |
+  |---|---|---|---|
+  | 0 | 0.961 | 0 | 418, 3–5 s |
+  | 25 | 0.907 | 2.4 % per ms | 418, 4–5 s |
+  | 50 | 0.857 | 4.9 % per ms | 418, 4–5 s |
+  | 110 | 0.750 | 10 % per ms | 418, 4–6 s |
+  | 200 | 0.616 | 18 % per ms | 418, 4–5 s |
+
+  α ≈ 110 /s puts the coarse ball's COR inside the ITF band of 0.73–0.76, but only when it is
+  read right at lift-off: 3.3 ms later the same ball's speed is down to a COR of 0.53, and over
+  the ITF test's 0.7 s fall the ball would keep only e^−79 of its speed. α changes neither Δt
+  nor the cost (α·Δt ≤ 0.003), and every run stayed stable, with the penetration at 5 % of h and
+  the energy never above its start. The contact time stayed at 3.4 ms; the peak force fell from
+  443 N to 374 N at α = 110. So the committed ball stays lossless. A lossy ball would need α
+  switched on and off between separate runs, for example through `*RESTART`, which wasn't
+  tried. (The probe's deck had a slightly different set-up from the committed drop run, so its
+  α = 0 row doesn't match REPORT-stage2.md exactly.)
+- **ELSE jumps at an explicit step boundary.** In the probe's split run without damping, ccx's
+  internal-energy total (ELSE) jumped by about 3 % of the impact energy at the start of the
+  third step while every velocity stayed the same, so the drop run's energy-drift guard (1 %)
+  would trip on a multi-step deck. The committed drop deck has a single step and is not
+  affected.
 
 Two smaller ones from the deck generator:
 
 - **ccx cuts long numbers.** ccx reads at most 20 characters per number and cuts a longer one
   without an error, so `1.381402374805496e-06` would become `1.381402374805496e-0`. The deck
   writes its floats as `.12e`.
-- **One output frequency.** ccx 2.24 keeps one output frequency for `*NODE FILE` and
-  `*NODE PRINT`: the last `FREQUENCY` given sets it for both. ccx also warns "no elastic
-  constants" once per MASS element set. That warning is harmless.
+- **One output frequency.** ccx 2.24 keeps one output frequency for every print and file card
+  (`*NODE FILE`, `*NODE PRINT`, `*EL PRINT`, `*CONTACT PRINT`, ...): the last `FREQUENCY`
+  given sets it for all of them. So the drop run can't print the plate force at every increment
+  while it prints every ball node's velocity only now and then; at every increment that would
+  be about 600 MB of `.dat` on the fine ball. The drop run therefore solves the same deck twice:
+  `drop` prints everything every few increments, and `dropforce` prints only the fixed plate's
+  total force, at every increment, for the contact time and the peak force. ccx also warns "no
+  elastic constants" once per MASS element set. That warning is harmless.
 
 ## Setup
 
@@ -232,7 +460,7 @@ Configuration for both is in `pyproject.toml`, the same as for the benchmarks. T
 end-to-end tests run the real `ccx`, mostly on the coarse level and once on all three levels
 (about 8 minutes in total, most of it the fine level). They are skipped with a message when `ccx` isn't
 found. `tests/test_readme.py` checks that the results quoted above match the committed
-`REPORT.md`, so regenerating the report means updating this README too.
+`REPORT.md` and `REPORT-stage2.md`, so regenerating a report means updating this README too.
 
 ## Running the study
 
@@ -253,6 +481,15 @@ levels and writes `REPORT.md`, which is committed. Options:
   one of `rest`, `quasi-static` and `free`. Git ignores it.
 - `--ccx <path or name>` sets the solver; a bare name is looked up on `PATH`. Without it, the
   command uses `$CCX`, then `ccx` on `PATH`, then the environment's `ccx`.
+
+`--stage 2` runs stage 2 instead: the squeeze and drop runs of the ball on each level, into
+`work/<mesh level>/squeeze/` and `work/<mesh level>/drop/`, and writes `REPORT-stage2.md`,
+which is committed. The other options work as for stage 1. Coarse alone takes under a minute;
+all three levels take about half an hour, most of it the fine squeeze run.
+
+```sh
+micromamba run -p "$HOME/micromamba/envs/calculix-bench" python benchmark.py --stage 2
+```
 
 Exit codes: `0` PASS (or no verdict), `1` FAIL, `2` when `ccx` is missing, fails or doesn't
 finish the job, or when a sanity guard trips. On exit code 2 the command prints the reason and
@@ -298,20 +535,23 @@ micromamba run -p "$HOME/micromamba/envs/calculix-bench" python animations.py --
 ```
 
 `<jobname>` is the deck name without `.inp` (`rest`, `quasi-static` or `free` in each
-`work/<mesh level>/<run>/` folder). Output files are written to the current directory.
+`work/<mesh level>/<run>/` folder for stage 1; `squeeze`, or `drop` and `dropforce`, for
+stage 2). Output files are written to the current directory.
 
 ## Next stages
 
-Stage 1 is the string bed alone. Issue #39 lays out the rest:
+Stages 1 and 2 are the string bed and the ball, each alone. Issue #39 and the stage-2 spec,
+issue #50, sketch the rest:
 
-2. A ball dropped onto a rigid plate.
-3. The ball hitting the clamped string bed.
-4. A free frame and off-centre impacts.
+3. The stage-2 ball hitting the clamped string bed: a centre impact first, then a grid of
+   impact points.
+4. A free frame and off-centre impacts: the apparent COR over a grid of impact points and the
+   best-bounce spot, with the grid sized from stage 2's run cost.
 
 ## Repository layout
 
 Generated decks and solver output (`*.inp`, `*.frd`, `*.dat`, `*.sta`, `*.cvg`, `*.12d`,
 `spooles.out`), the `work/` folder for solver runs and the MCP server's `.calculix-mcp/` folder
-are ignored by git (see `.gitignore`). The generated `REPORT.md`, `FIGURES.md` and `figures/`
-are committed so that they render on GitHub. `reference.py` holds the tension-net reference,
+are ignored by git (see `.gitignore`). The generated `REPORT.md`, `REPORT-stage2.md`,
+`FIGURES.md` and `figures/` are committed so that they render on GitHub. `reference.py` holds the tension-net reference,
 and `tests/broken_variants.py` the quietly wrong decks the guards are tested on.
