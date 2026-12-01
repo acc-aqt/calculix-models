@@ -14,6 +14,13 @@ GAP = 0.05
 ROW = re.compile(r"^\s*\d+\s+(\S+)\s+\S+\s+\S+\s*$")
 INWARD_X = {"+x": -1.0, "-x": 1.0}
 """The sign of x towards the cap's axis, for a pad on either side."""
+HALF_A_FINGER = 0.5
+"""The finger share of a quarter model's pad (out-73 and the STEP-route quarter): half a finger,
+so its reaction is doubled."""
+OUT_73_PAD = "NREF"
+"""Node set of out-73's pad reference node in reference/out-73-squeeze.dat."""
+WHOLE_CAP_PLUS_PAD = "Nfingp"
+"""Node set of the whole cap's +x pad reference node in squeeze.inp."""
 
 
 def read_curve(
