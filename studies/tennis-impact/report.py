@@ -3,6 +3,7 @@
 from collections.abc import Sequence
 from enum import Enum
 
+from animations import animation_section
 from benchmark_parameters import (
     FINE_REFERENCE,
     FREQUENCY_TOLERANCE_PERCENT,
@@ -63,6 +64,7 @@ def render_report(
         "",
         *_parameters_section(params),
         *_results_section(results, params, fine_reference_frequency),
+        *animation_section(1),
         *_verdict_section(verdict_line),
     ]
     return "\n".join(lines)
