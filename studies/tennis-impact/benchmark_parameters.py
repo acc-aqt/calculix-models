@@ -143,7 +143,7 @@ class BallParameters:
     """The ITF drop's impact speed in mm/s. It is not derived from drop_height: √(2·g·h) with
     g = 9.81 m/s² gives 7.06 m/s, and the drop run is set up and checked at 7.05 m/s."""
     drop_height: float
-    """The ITF rebound test's drop height in mm onto concrete."""
+    """The ITF rebound test's drop height in mm, onto a granite block in the ITF laboratory."""
     rebound_band: tuple[float, float]
     """The ITF rebound band in mm from drop_height; for information only."""
     contact_time_band: tuple[float, float]

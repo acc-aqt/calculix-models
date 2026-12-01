@@ -262,9 +262,11 @@ reaction first reaches 80 N. This is the stage-2 verdict:
 | medium | 5.99 | 5.6–7.4 | yes |
 | fine | 5.93 | 5.6–7.4 | yes |
 
-The meshed ball comes out stiffer than Hertz, more so the finer the mesh. At 6.5 mm the contact
-radius is about 0.3 R, past Hertz's small-contact assumption. The fine ball's 5.93 mm sits
-near the low edge of the band; scaling E by about 0.8 would centre it on 6.5 mm. It is inside
+The coarse ball comes out slightly softer than Hertz's 6.5 mm and the medium and fine balls
+stiffer, converging on about 5.9 mm. At 6.5 mm the contact radius is about 0.3 R, past Hertz's
+small-contact assumption. The fine ball's 5.93 mm sits in the lower third of the band; scaling
+E by about 0.87, (5.93 / 6.5)^1.5 if the deformation follows Hertz's E^−2/3, would centre it on
+6.5 mm. It is inside
 the band on every level, so the modulus is left as Hertz gives it, and the calibration stays a
 formula rather than a fitted number.
 
@@ -306,8 +308,8 @@ numbers are for information only, outside the verdict:
   3.49, 3.42 and 3.40 ms on coarse, medium and fine. A solid sphere is not a linear spring: its force grows
   as d^1.5, and in the drop it closes by about 10 mm, well past the 6.5 mm it was calibrated
   at, so its stiffness during the impact is far above the static 12.3 N/mm. Hertz for the
-  calibrated E predicts 3.87 ms at 7.05 m/s, and the meshed ball, stiffer than Hertz in the
-  squeeze, is shorter still. So the static calibration doesn't make the ball too slow; it gets
+  calibrated E predicts 3.87 ms at 7.05 m/s, and the meshed ball, which closes by up to 10 mm,
+  far past Hertz's small-contact range, is shorter still. So the static calibration doesn't make the ball too slow; it gets
   the shape of the force–deformation curve wrong, and the contact time comes out
   about 15 % short of Cross's lower value.
 - **Peak force.** The largest total contact force on the fixed plate, 479, 492 and 440 N on coarse, medium
