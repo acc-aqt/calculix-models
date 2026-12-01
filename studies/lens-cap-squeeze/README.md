@@ -417,6 +417,7 @@ quarter's figures 7 and 8 are run from `quarter/` and read `quarter/results/sque
   `squeeze-s1-curved.inp` and `results/squeeze-s1-curved.dat`: the curved size-1 cross-check. Its
   mesh, `cap-s1-curved.inp` (about 5 MB), is not committed: make it again with the third call in
   `cad_mesh.json`.
+- `REPRODUCE.md`: setup and step-by-step prompts to rebuild the quarter model yourself.
 - `force_curve.py`: the force-curve reader; `ccx_run.py`: solves a deck for the tests;
   `tests/`: the comparisons.
 - `cgx/`, `figures/`, `FIGURES.md`: the images.
