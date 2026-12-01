@@ -16,14 +16,13 @@ agreement at the end was read as partly a balance of errors, straight sides soft
 tetrahedron through the wall stiff; the quarter model below measured both, and the straight
 sides cost under 1 % at size 1 ([Comparison](#comparison-with-out-73)).
 
-**Quarter model and mesh convergence.** Cut to a quarter with `cad_mesh`'s cut planes, as
-`out-73` is, the same size-2 mesh gives 4.9587 N (+2.4 % from `out-73`); the whole cap ends 1.3 % below it
-and stays within about 2 % of it along the curve, so the symmetry planes hold through the
-stick-slip. The quarter is cheap
-enough to refine: at size 1 the force drops 1.7 % to 4.8746 N, **+0.6 %** from `out-73`. The
-size-2 tetrahedra are about 2 % stiff, the force converges towards `out-73` from above, and the
-STEP route reproduces the hand-scripted model on a refined mesh
-([Quarter model](#quarter-model)).
+**Quarter model and mesh refinement.** Cut to a quarter with `cad_mesh`'s cut planes, as
+`out-73` is, and meshed at the same size 2, the cap gives 4.9587 N (+2.4 % from `out-73`); the
+whole cap ends 1.3 % below it and stays within about 2 % of it along the curve, so the symmetry
+planes hold through the stick-slip. The quarter is cheap enough to refine: at size 1 the force
+drops 1.7 % to 4.8746 N, **+0.6 %** from `out-73`. With two sizes this is a trend, not a
+converged value, and `out-73`'s C3D20R mesh has its own error; but refining moves the STEP route
+towards the hand-scripted model, not away from it ([Quarter model](#quarter-model)).
 
 The study was built in three parts, [#59](https://github.com/acc-aqt/calculix-models/issues/59)
 (mesh and faces), [#60](https://github.com/acc-aqt/calculix-models/issues/60) (squeeze and
@@ -179,7 +178,7 @@ pad (`frd_query_set`).
   the pads and then slip, and the steps fall at slightly different squeezes in the two meshes.
   The gap swings with them, from +6.7 % at 5.1 mm to −0.9 % at 9.1 mm. The mean gap from 1 mm on
   is +3.5 %; the 5 % threshold is met at the end of the squeeze, where it is defined.
-- **Tetrahedra against hexahedra.** At size 2 the wall is about one C3D10 thick, which is stiffer
+- **Tetrahedra against hexahedra.** At size 2 the wall is one C3D10 thick, which is stiffer
   in bending than `out-73`'s C3D20R hexahedra; this pushes the STEP route's force up.
 - **Straight against curved elements.** In #67's wall-pressure test at size 2 the straight-sided
   mesh was about 4 % softer than the curved one, so #60 expected a curved size-2 squeeze to land
@@ -191,7 +190,7 @@ pad (`frd_query_set`).
   floor centre moves 0.8 mm in y, held only by friction and the soft springs. In `out-73` the
   symmetry planes forbid this. The drift is small next to the 10 mm squeeze.
 
-A mesh-converged answer needs a finer mesh. Size 1 on the whole cap takes one to two hours, so
+A trustworthy answer needs a finer mesh. Size 1 on the whole cap takes one to two hours, so
 the refinement is done on the quarter below.
 
 ## Quarter model
@@ -237,18 +236,21 @@ size 1 is −0.4 % from straight, and the curved quarter at size 1 is +0.2 % fro
 
 **Why the quarter and the whole cap agree, and what the refinement shows.**
 
-- **Symmetry holds.** On the same size-2 mesh the whole cap and the quarter stay within −2.2 %
-  and +1.2 % of each other along the whole curve, through every stick and slip; at the end the
-  whole cap is 1.3 % softer. The floor centre drops 5.54 mm in the quarter, 5.52 mm in `out-73`
+- **Symmetry holds.** Meshed at the same size 2 (two separate Gmsh meshes, so their elements
+  differ), the whole cap and the quarter stay within −2.2 % and +1.2 % of each other along the
+  whole curve, through every stick and slip; at the end the whole cap is 1.3 % softer. The floor centre drops 5.54 mm in the quarter, 5.52 mm in `out-73`
   and 5.71 mm in the whole cap, which also drifts 0.8 mm in y on its springs. The largest
   displacement, at the rim on the y axis, is 10.86 mm in the quarter and 10.80 mm in `out-73`.
   The whole cap's 13.0 mm is larger: it drifts and its floor drops further, and it may also
-  tilt on its springs (its `.frd` was not kept, so the rest is not traced). The whole cap's
-  extra freedom costs about 1 % of finger force.
-- **Size 2 is about 2 % stiff.** From size 2 to size 1 the force drops by 1.3 to 3.4 % at every
-  point of the curve from 0.3 mm on, 1.7 % at the end. With about one C3D10 through the 2 mm
-  wall, size 2 is too stiff in bending, as #60 suspected; size 1 halves the element size across
-  the wall.
+  tilt on its springs (its `.frd` was not kept, so the rest is not traced). The 1.3 % is the
+  whole cap's extra freedom and the difference between the two meshes together; the runs do not
+  separate them.
+- **Size 2 is stiff.** From size 2 to size 1 the force drops by 1.3 to 3.4 % at every point of
+  the curve from 0.3 mm on, 1.7 % at the end. At size 2 the wall is one C3D10 thick: 95 % of the
+  quarter's wall elements (centroid between the wall faces, 5 < z < 17) touch both the inner
+  wall `N_F7` and the outer wall `N_F11`. At size 1 none of them does, so there are at least
+  two. One quadratic tetrahedron through the wall is too stiff in bending, as #60 suspected.
+  How much of the remaining +0.6 % is still mesh error, two sizes cannot tell.
 - **The gap to `out-73` closes.** The quarter at size 1 is +0.6 % from `out-73` at the end and
   between −1.7 % and +4.6 % along the curve, against −1.8 % to +7.3 % at size 2. The rest of the
   swing is the stick-slip steps, which fall at slightly different squeezes in the two meshes.

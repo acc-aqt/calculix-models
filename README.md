@@ -37,7 +37,7 @@ My own models, built around an engineering question, verified or validated where
 | Study | Physics | Stage and verdict | Details |
 |---|---|---|---|
 | Tennis impact | Explicit dynamics of a pre-tensioned racket string bed, later hit by a ball | Stage 1 of 4, the string bed: verified against a tension-net reference, PASS | [README](studies/tennis-impact/README.md), [report](studies/tennis-impact/REPORT.md) |
-| Lens cap squeeze | Nonlinear squeeze of an elastomer cap meshed from its STEP file through the MCP | Finger force at 10 mm squeeze +1.0 % from the hand-scripted quarter-hex model (whole cap, size 2), within the 5 % threshold; a quarter cut with `cad_mesh` gives +2.4 % at size 2 and +0.6 % at size 1, so size 2 is about 2 % stiff and the route converges onto the hand-scripted result | [README](studies/lens-cap-squeeze/README.md) |
+| Lens cap squeeze | Nonlinear squeeze of an elastomer cap meshed from its STEP file through the MCP | Finger force at 10 mm squeeze +1.0 % from the hand-scripted quarter-hex model (whole cap, size 2), within the 5 % threshold; a quarter cut with `cad_mesh` gives +2.4 % at size 2 and +0.6 % at size 1 (two sizes, not a full convergence study): the force falls 1.7 % with refinement, towards the hand-scripted result | [README](studies/lens-cap-squeeze/README.md) |
 
 ## What I learned
 
@@ -67,9 +67,9 @@ My own models, built around an engineering question, verified or validated where
   the face table names the outer wall and the floor, and the rest follows by name. Thin curved
   walls need straight-sided C3D10 (curved mid-side nodes gave negative Jacobians), and a whole
   part without symmetry planes needs soft springs on all six rigid-body motions. `cad_mesh`'s cut
-  planes make the quarter, a quarter of the cost, which makes size 1 affordable: one tetrahedron
-  through the wall is about 2 % stiff, and at size 1 the force is +0.6 % from the hand-scripted
-  model.
+  planes make the quarter, a quarter of the cost, which makes size 1 affordable: going from one
+  tetrahedron through the wall to two or more lowers the force by 1.7 %, to +0.6 % from the
+  hand-scripted model (two sizes, so a trend rather than a converged value).
 
 ## Workflow
 
