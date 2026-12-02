@@ -1,11 +1,13 @@
 """Render a stage's figures with cgx and write them into FIGURES.md from the solver output
 benchmark.py left.
 
-Stage 1, the default, renders the string bed; stage 2 renders the ball. Each figure has one PNG
-per mesh level, rendered from a cgx script and captioned; the figures page lists them in order,
-the mesh levels side by side, and keeps each stage's figures under its own "## Stage n:"
-heading, so rendering one stage leaves the other's in place. Exit codes: 0 figures written,
-1 the results of a run are missing, 2 cgx missing or failed (nothing written in either case).
+Stage 1, the default, renders the string bed; stage 2 renders the ball; stage 3 the ball hitting
+the bed. Each figure has one PNG per mesh level (stage 3: per moment of the impact), rendered
+from a cgx script, or drawn with matplotlib for the contact force plot, and captioned; the
+figures page lists them in order, the mesh levels side by side, and keeps each stage's figures
+under its own "## Stage n:" heading, so rendering one stage leaves the other's in place. Exit
+codes: 0 figures written, 1 the results of a run are missing, 2 cgx missing or failed (nothing
+written in either case).
 """
 
 import argparse
@@ -17,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import ball_figures
+import impact_figures
 from benchmark_parameters import (
     BALL,
     BALL_MESH_LEVELS,
@@ -96,7 +99,10 @@ def main(argv: list[str] | None = None) -> int:
             for panel in figure.panels:
                 png = panel.source.parent / panel.name
                 print(f"Rendering {panel.name} ...", flush=True)
-                render(panel.script, panel.source, png, cgx)
+                if panel.draw:
+                    panel.draw(png)
+                else:
+                    render(panel.script, panel.source, png, cgx)
                 staged.append(png)
             sections.append(_figure_section(figure))
     except CgxError as error:
@@ -319,6 +325,13 @@ STAGES = {
         ball_figures.required_files,
         lambda levels, work_dir: ball_figures.figures(levels, BALL, work_dir),
     ),
+    3: Stage(
+        "ball on the string bed",
+        "benchmark.py --stage 3",
+        {impact_figures.FIGURE_BED.name: impact_figures.FIGURE_BED},
+        impact_figures.required_files,
+        impact_figures.figures,
+    ),
 }
 _STAGE_HEADING = re.compile(r"^## Stage (\d+):", re.MULTILINE)
 
@@ -364,9 +377,10 @@ def _figures_page(parts: dict[int, str]) -> str:
         "# Tennis impact figures",
         "",
         "Generated with cgx by `python plots.py` from the solver output of "
-        "`python benchmark.py`, and by `python plots.py --stage 2` from that of "
-        "`python benchmark.py --stage 2`. Do not edit by hand. The numbers are in "
-        "[REPORT.md](REPORT.md) and [REPORT-stage2.md](REPORT-stage2.md).",
+        "`python benchmark.py`, and by `python plots.py --stage 2` and `--stage 3` from that "
+        "of `python benchmark.py --stage 2` and `--stage 3`. Do not edit by hand. The numbers "
+        "are in [REPORT.md](REPORT.md), [REPORT-stage2.md](REPORT-stage2.md) and "
+        "[REPORT-stage3.md](REPORT-stage3.md).",
         "",
     ]
     return "\n".join(header) + "\n" + "\n".join(parts[stage] for stage in sorted(parts))
@@ -379,7 +393,8 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         type=int,
         choices=sorted(STAGES),
         default=1,
-        help="1: the string bed (default); 2: the ball's squeeze and drop runs",
+        help="1: the string bed (default); 2: the ball's squeeze and drop runs; 3: the ball on "
+        "the string bed, the centre and the edge impact",
     )
     parser.add_argument(
         "--levels",

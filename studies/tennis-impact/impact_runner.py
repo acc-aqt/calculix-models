@@ -15,9 +15,11 @@ from ball_runner import PENETRATION_TOLERANCE, increments_run
 from benchmark_parameters import GRID, BallMeshLevel, MeshLevel
 from dat import CONTACT_ELEMENTS, TOTAL, NodalValues, read_printed_histories
 from deck import STRING_NODES
-from impact_deck import ImpactDeck, generate_impact_deck, plan_grid
+from impact_deck import IMPACT_RUN, ImpactDeck, generate_impact_deck, plan_grid
 from runner import ENERGY_DRIFT_TOLERANCE, CcxError, GuardError, SpringEnergy, run_ccx
 
+GRID_FOLDER = "grid"
+"""The folder under the work folder that holds the grid's job folders."""
 FORCE_JOB_MARGIN = 2
 """How many printed intervals past the run's last printed contact the force job goes on: the
 contact cannot end later than the next printed time."""
@@ -98,9 +100,16 @@ def run_impact(
     crossing: int | None = None,
     modulus_scale: float = 1.0,
 ) -> ImpactResult:
-    """One bed impact run in work_dir/<bed level>/impact. Raises CcxError or GuardError."""
+    """One bed impact run in its job folder, impact_job_dir. Raises CcxError or GuardError."""
     deck = generate_impact_deck(bed_level, ball_level, crossing, modulus_scale)
-    return run_impact_deck(deck, work_dir / bed_level.name / deck.run, ccx)
+    return run_impact_deck(deck, impact_job_dir(work_dir, bed_level, crossing), ccx)
+
+
+def impact_job_dir(work_dir: Path, bed_level: MeshLevel, crossing: int | None = None) -> Path:
+    """work_dir/<bed level>/impact for the centre crossing, the default, and
+    work_dir/<bed level>/impact-<crossing> for any other."""
+    folder = IMPACT_RUN if crossing is None else f"{IMPACT_RUN}-{crossing}"
+    return work_dir / bed_level.name / folder
 
 
 def run_impact_deck(
@@ -116,6 +125,13 @@ def run_impact_deck(
     force_dat = run_ccx(deck.force_job(frames.contact_ended_by()), job_dir, ccx, threads)
     wall_time = time.perf_counter() - started
     return frames.result(dat, force_dat, wall_time)
+
+
+def contact_force_history(deck: ImpactDeck, dat: Path) -> list[tuple[float, float]]:
+    """(time in s, total contact force in N) at every printed time of the run `deck` that left
+    `dat`: K·A·δ summed over the string nodes in the ball. Raises CcxError."""
+    frames = _Frames.of(deck, dat)
+    return list(zip(frames.times, frames.contact_forces, strict=True))
 
 
 @dataclass(frozen=True)
@@ -145,7 +161,8 @@ def run_grid(
     on_result: Callable[[ImpactResult], None] | None = None,
 ) -> GridResult:
     """A bed impact run at every crossing plan_grid picks, each in
-    work_dir/<bed level>/grid/<crossing> as its own single-threaded ccx job, grid_jobs() at
+    work_dir/grid/<bed level>/impact-<crossing> as its own single-threaded ccx job, apart from
+    the centre and edge impacts' folders, grid_jobs() at
     once. `on_result` hears of each run as it finishes. The first CcxError or GuardError stops
     the grid: no more runs start, those running finish, and the error is raised."""
     crossings = plan_grid(bed_level, spacing, patch_radius)
@@ -179,7 +196,7 @@ def _run_grid_point(
     bed_level: MeshLevel, ball_level: BallMeshLevel, crossing: int, work_dir: Path, ccx: Path
 ) -> ImpactResult:
     deck = generate_impact_deck(bed_level, ball_level, crossing)
-    job_dir = work_dir / bed_level.name / "grid" / str(crossing)
+    job_dir = impact_job_dir(work_dir / GRID_FOLDER, bed_level, crossing)
     return run_impact_deck(deck, job_dir, ccx, threads=1)
 
 

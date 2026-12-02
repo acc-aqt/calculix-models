@@ -68,12 +68,38 @@ def test_medium_centre_impact_writes_report_stage3_and_exits_0(tmp_path, capsys,
     )
     assert re.search(rf"^\| medium \| coarse \| {result.increments} \| \d+\.\d \|$", text, re.M)
     assert not re.search(r"^\| fine \|", text, re.MULTILINE)
+    assert "![Ball on the string bed, centre impact](figures/anim4-centre-impact.gif)" in text
     # Without the grid switch, no grid.
     assert "## Grid" not in text
-    assert not (tmp_path / "work" / "medium" / "grid").exists()
+    assert not (tmp_path / "work" / "grid").exists()
     out = capsys.readouterr().out
     assert str(report) in out
     assert "Verdict: not evaluated" in out
+
+
+@needs_ccx
+def test_stage_3_also_runs_the_edge_impact_of_the_figures_on_the_medium_bed(
+    tmp_path, centre_impact
+):
+    # A ccx stand-in that replays the centre impact for every job and notes where it ran.
+    solved = centre_impact.work_dir / "medium" / "impact"
+    log = tmp_path / "jobs.log"
+    ccx = fake_ccx(
+        tmp_path,
+        f'echo "$PWD" >> "{log}"; cp "{solved}/$2.dat" .; '
+        f'if [ -f "{solved}/$2.frd" ]; then cp "{solved}/$2.frd" .; fi\n'
+        "echo ' Job finished'",
+    )
+
+    code, report = run_stage3(tmp_path, "--levels", "medium", ccx=ccx)
+
+    assert code == 0
+    work = tmp_path / "work" / "medium"
+    assert sorted(set(log.read_text().splitlines())) == [
+        str(work / "impact"),
+        str(work / "impact-260"),
+    ]
+    assert re.search(r"^\| medium \| coarse \| \(99\.0, -7\.3\) \|", report.read_text(), re.M)
 
 
 @needs_ccx
@@ -161,7 +187,7 @@ def test_the_grid_runs_its_points_as_single_threaded_jobs_after_the_centre_study
     jobs = sorted(log.read_text().splitlines())
     # Spacing 5 leaves three crossings of the medium bed, all started at once.
     assert len(jobs) == 3
-    assert all(job.startswith(str(tmp_path / "work" / "medium" / "grid")) for job in jobs)
+    assert all(job.startswith(str(tmp_path / "work" / "grid" / "medium")) for job in jobs)
     assert all(job.endswith(" 1") for job in jobs)
     assert "no report written" in capsys.readouterr().err
 

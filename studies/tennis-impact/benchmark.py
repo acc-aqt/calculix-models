@@ -2,9 +2,9 @@
 
 Stage 1, the default, is the string bed and writes REPORT.md; stage 2 is the ball's squeeze and
 drop runs and writes REPORT-stage2.md; stage 3 is the ball hitting the clamped string bed at
-the centre crossing and writes REPORT-stage3.md; with --grid it then runs the grid of impact
-points in parallel and adds the grid, the best-bounce spot and the map of the loss-corrected
-apparent COR to the report.
+the centre crossing, and on the medium bed also at the figures' edge crossing, and writes
+REPORT-stage3.md; with --grid it then runs the grid of impact points in parallel and adds the
+grid, the best-bounce spot and the map of the loss-corrected apparent COR to the report.
 
 Exit codes: 0 PASS (or no verdict because not all of the coarse, medium and fine levels were
 run, or stage 3, which has no verdict yet), 1 FAIL, 2 ccx missing or failed, or a sanity guard
@@ -21,11 +21,13 @@ from ball_runner import run_ball_level
 from benchmark_parameters import (
     BALL,
     BALL_MESH_LEVELS,
+    EDGE_CROSSING,
     GRID,
     GRID_BED_LEVEL,
     IMPACT,
     IMPACT_BALL_LEVEL,
     IMPACT_BED_LEVELS,
+    MEDIUM,
     MESH_LEVELS,
     STRING_BED,
     BallMeshLevel,
@@ -122,6 +124,13 @@ def _stage_3(args: argparse.Namespace, ccx: Path) -> int:
                 flush=True,
             )
             results.append(result)
+        if MEDIUM.name in args.levels:
+            print(
+                f"Running the edge impact of the figures on the medium bed with the "
+                f"{ball_level.name} ball ...",
+                flush=True,
+            )
+            results.append(run_impact(MEDIUM, ball_level, args.work_dir, ccx, EDGE_CROSSING))
         grid = _grid(args, ball_level, ccx) if args.grid else None
     except CcxError as error:
         print(f"{error}\nStopped; no report written.", file=sys.stderr)

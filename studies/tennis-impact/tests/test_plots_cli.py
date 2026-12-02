@@ -1,5 +1,6 @@
 import os
 import re
+import shutil
 
 import pytest
 
@@ -139,3 +140,59 @@ def test_stage_2_missing_drop_output_writes_no_figures(tmp_path, capsys):
     assert "drop.frd" in err
     assert "squeeze.frd" not in err
     assert "benchmark.py --stage 2" in err
+
+
+@pytest.mark.skipif(
+    CCX is None or CGX is None or not os.environ.get("DISPLAY"),
+    reason="needs ccx, cgx ($CGX or PATH) and an X display ($DISPLAY)",
+)
+def test_stage_3_renders_the_centre_impact_and_plots_the_contact_forces(tmp_path, centre_impact):
+    # The centre impact's output stands in for the edge impact's: a second real run would
+    # take minutes more.
+    work_dir, output_dir = tmp_path / "work", tmp_path / "out"
+    solved = centre_impact.work_dir / "medium" / "impact"
+    for job in ("impact", "impact-260"):
+        (work_dir / "medium" / job).mkdir(parents=True)
+        for suffix in (".frd", ".dat"):
+            shutil.copy(solved / f"impact{suffix}", work_dir / "medium" / job)
+
+    code = main(["--stage", "3", "--work-dir", str(work_dir), "--output-dir", str(output_dir)])
+
+    assert code == 0
+    pngs = sorted(p.name for p in (output_dir / "figures").glob("*.png"))
+    assert pngs == [
+        "fig10-impact-first-touch.png",
+        "fig10-impact-lift-off.png",
+        "fig10-impact-peak.png",
+        "fig11-contact-force.png",
+    ]
+    page = (output_dir / "FIGURES.md").read_text()
+    assert "## Stage 3: ball on the string bed" in page
+    assert "| first touch | peak | lift-off |" in page
+    # Prototype: 2001 N at t = 1.906 ms, the centre crossing 26.6 mm down.
+    peak = re.search(
+        r"the largest contact force, F = (\d+) N\. The centre crossing is (\S+) mm", page
+    )
+    assert peak is not None
+    assert 1700 < float(peak.group(1)) < 2200
+    assert 24 < float(peak.group(2)) < 29
+    assert "at the edge crossing (99, −7.29) mm" in page
+
+
+def test_stage_3_missing_edge_impact_output_writes_no_figures(tmp_path, capsys):
+    work_dir = tmp_path / "work"
+    for name in ("impact.frd", "impact.dat"):
+        path = work_dir / "medium" / "impact" / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.touch()
+
+    code = main(
+        ["--stage", "3", "--work-dir", str(work_dir), "--output-dir", str(tmp_path / "out")]
+    )
+
+    assert code == 1
+    assert not (tmp_path / "out").exists()
+    err = capsys.readouterr().err
+    assert str(work_dir / "medium" / "impact-260" / "impact.dat") in err
+    assert str(work_dir / "medium" / "impact" / "impact.dat") not in err
+    assert "benchmark.py --stage 3" in err

@@ -1,6 +1,6 @@
 # Tennis impact figures
 
-Generated with cgx by `python plots.py` from the solver output of `python benchmark.py`, and by `python plots.py --stage 2` from that of `python benchmark.py --stage 2`. Do not edit by hand. The numbers are in [REPORT.md](REPORT.md) and [REPORT-stage2.md](REPORT-stage2.md).
+Generated with cgx by `python plots.py` from the solver output of `python benchmark.py`, and by `python plots.py --stage 2` and `--stage 3` from that of `python benchmark.py --stage 2` and `--stage 3`. Do not edit by hand. The numbers are in [REPORT.md](REPORT.md), [REPORT-stage2.md](REPORT-stage2.md) and [REPORT-stage3.md](REPORT-stage3.md).
 
 ## Stage 1: string bed
 
@@ -113,3 +113,25 @@ Generated with cgx by `python plots.py` from the solver output of `python benchm
 **medium 8/edge.** The medium 8/edge ball in the drop run at t = 1.761 ms, the printed time of the largest contact force, F = 460 N: maximum compression. The peak contact force in REPORT-stage2.md can be a little higher: it reads the force at every increment, from a separate force-only run, while this run prints only every few increments. The poles have closed by 9.63 mm. The pole has moved down by 1.39 mm from 1 mm above the fixed plate, so it is 0.39 mm into the plate, the penalty contact's penetration. The colour is the von Mises stress σ_vM in MPa on a fixed scale from 0 to 0.26 MPa for all three levels, drawn on the ball at true scale and seen from −y, 20° from below, with the plates hidden so the contact patch shows. The surface's von Mises stress peaks at 0.195 MPa, on the ball's lower half 14.0 mm from its vertical axis; the nodes in contact with the fixed plate reach 19.2 mm out. These are ccx's nodal stresses, extrapolated from each element's integration points and averaged over the elements at a node. Only a few elements span the contact patch, so the peak depends on the mesh level, and on a coarse ball the colour bands follow the element edges.
 
 **fine 12/edge.** The fine 12/edge ball in the drop run at t = 1.812 ms, the printed time of the largest contact force, F = 435 N: maximum compression. The peak contact force in REPORT-stage2.md can be a little higher: it reads the force at every increment, from a separate force-only run, while this run prints only every few increments. The poles have closed by 10.16 mm. The pole has moved down by 0.94 mm from 1 mm above the fixed plate, so it is 0.06 mm above the plate's surface, in the middle of the contact patch, while the nodes around it press into the plate. The colour is the von Mises stress σ_vM in MPa on a fixed scale from 0 to 0.26 MPa for all three levels, drawn on the ball at true scale and seen from −y, 20° from below, with the plates hidden so the contact patch shows. The surface's von Mises stress peaks at 0.161 MPa, at the pole; the nodes in contact with the fixed plate reach 18.0 mm out. These are ccx's nodal stresses, extrapolated from each element's integration points and averaged over the elements at a node. Only a few elements span the contact patch, so the peak depends on the mesh level, and on a coarse ball the colour bands follow the element edges.
+
+## Stage 3: ball on the string bed
+
+### Figure 10. Centre impact
+
+| first touch | peak | lift-off |
+|---|---|---|
+| ![Figure 10, first touch: Centre impact](figures/fig10-impact-first-touch.png) | ![Figure 10, peak: Centre impact](figures/fig10-impact-peak.png) | ![Figure 10, lift-off: Centre impact](figures/fig10-impact-lift-off.png) |
+
+**first touch.** The centre impact of the coarse 4/edge ball on the medium 2/bay bed at the crossing (0, −7.29) mm, at t = 0.050 ms, the first printed time with a string node in the ball: F = 59 N. The ball started with its pole 1 mm above the bed, moving at 30 m/s. Seen from −y, 20° from above: the half of the bed and of the ball behind the plane y = −7.29 mm through the crossing, at true scale. The strings are coloured by their z-displacement w in mm on a fixed scale from −30 to 0 mm; strings above the bed's plane show in the top colour. The ball is drawn plain; its cut face shows how it is squashed.
+
+**peak.** The centre impact of the coarse 4/edge ball on the medium 2/bay bed at the crossing (0, −7.29) mm, at t = 1.906 ms, the printed time of the largest contact force, F = 2001 N. The centre crossing is 26.6 mm down and the ball's poles have closed by 18.3 mm. Seen from −y, 20° from above: the half of the bed and of the ball behind the plane y = −7.29 mm through the crossing, at true scale. The strings are coloured by their z-displacement w in mm on a fixed scale from −30 to 0 mm; strings above the bed's plane show in the top colour. The ball is drawn plain; its cut face shows how it is squashed.
+
+**lift-off.** The centre impact of the coarse 4/edge ball on the medium 2/bay bed at the crossing (0, −7.29) mm, at t = 3.812 ms, the first printed time after the contact, with no string node in the ball. The centre crossing has swung back to w = +1.8 mm. Seen from −y, 20° from above: the half of the bed and of the ball behind the plane y = −7.29 mm through the crossing, at true scale. The strings are coloured by their z-displacement w in mm on a fixed scale from −30 to 0 mm; strings above the bed's plane show in the top colour. The ball is drawn plain; its cut face shows how it is squashed.
+
+### Figure 11. Contact force over time, centre and edge impact
+
+| medium 2/bay bed, coarse 4/edge ball |
+|---|
+| ![Figure 11, medium 2/bay bed, coarse 4/edge ball: Contact force over time, centre and edge impact](figures/fig11-contact-force.png) |
+
+**medium 2/bay bed, coarse 4/edge ball.** The total contact force over time of two bed impact runs of the coarse 4/edge ball on the medium 2/bay bed at 30 m/s: at the centre crossing (0, −7.29) mm, a peak of 2001 N and contact for 3.71 ms, 117 mm from the nearest clamped end, and at the edge crossing (99, −7.29) mm out along the head's long axis, a peak of 2085 N and contact for 3.36 ms, 65 mm from the nearest clamped end. The edge crossing is the furthest out along that axis whose contact patch stays two bays inside the frame. The force is K·A·δ summed over the string nodes in the ball at the run's printed times, 50 µs apart, so the contact times here are counted in printed times; REPORT-stage3.md counts them in increments.

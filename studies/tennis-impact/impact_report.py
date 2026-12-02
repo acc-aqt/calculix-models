@@ -5,6 +5,7 @@ import math
 from collections.abc import Sequence
 from dataclasses import replace
 
+from animations import animation_section
 from ball_runner import PENETRATION_TOLERANCE
 from benchmark_parameters import BallParameters, BenchmarkParameters, ImpactParameters
 from impact_runner import GridResult, ImpactResult
@@ -56,6 +57,7 @@ def render_impact_report(
         *_cost_section(results),
         *grid_sections,
         *_verdict_section(),
+        *animation_section(3),
     ]
     return "\n".join(lines)
 
