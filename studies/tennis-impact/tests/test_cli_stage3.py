@@ -68,6 +68,7 @@ def test_medium_centre_impact_writes_report_stage3_and_exits_0(tmp_path, capsys,
     )
     assert re.search(rf"^\| medium \| coarse \| {result.increments} \| \d+\.\d \|$", text, re.M)
     assert not re.search(r"^\| fine \|", text, re.MULTILINE)
+    assert "![Ball on the string bed, centre impact](figures/anim4-centre-impact.gif)" in text
     out = capsys.readouterr().out
     assert str(report) in out
     assert "Verdict: not evaluated" in out

@@ -2,6 +2,7 @@
 
 from collections.abc import Sequence
 
+from animations import animation_section
 from ball_runner import PENETRATION_TOLERANCE
 from benchmark_parameters import BallParameters, BenchmarkParameters, ImpactParameters
 from impact_runner import ImpactResult
@@ -36,6 +37,7 @@ def render_impact_report(
         *_guards_section(results),
         *_cost_section(results),
         *_verdict_section(),
+        *animation_section(3),
     ]
     return "\n".join(lines)
 

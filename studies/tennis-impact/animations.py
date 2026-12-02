@@ -1,10 +1,11 @@
 """Render the study's animated GIFs with cgx from the solver output benchmark.py left.
 
 Stage 1, the default, animates the string bed's free vibration; stage 2 animates the ball's
-squeeze and drop runs. Each GIF comes from one cgx batch script that sets the view once and then
-writes one PNG per .frd dataset with `hcpy png`; ImageMagick joins the PNGs. The reports embed
-the GIFs under "Animations", with the captions given here. Exit codes: 0 GIFs written, 1 the
-results of a run are missing, 2 cgx or ImageMagick missing or failed.
+squeeze and drop runs; stage 3 the centre impact of the ball on the medium bed. Each GIF comes
+from one cgx batch script that sets the view once and then writes one PNG per .frd dataset
+with `hcpy png`; ImageMagick joins the PNGs. The reports embed the GIFs under "Animations",
+with the captions given here. Exit codes: 0 GIFs written, 1 the results of a run are missing,
+2 cgx or ImageMagick missing or failed.
 """
 
 import argparse
@@ -18,9 +19,20 @@ from pathlib import Path
 from ball_deck import DROP, SQUEEZE, generate_drop_deck
 from ball_figures import DROP_STRESS_TOP, SQUEEZE_STRESS_TOP
 from ball_renders import VON_MISES
-from benchmark_parameters import BALL, BALL_MESH_LEVELS, MESH_LEVELS, STRING_BED
+from benchmark_parameters import (
+    BALL,
+    BALL_MESH_LEVELS,
+    IMPACT,
+    IMPACT_BALL_LEVEL,
+    IMPACT_BED_LEVELS,
+    MESH_LEVELS,
+    STRING_BED,
+)
 from deck import FREE_VIBRATION
 from frd import read_frd_datasets
+from impact_deck import ImpactDeck, generate_impact_deck
+from impact_renders import DEFLECTION_BOTTOM, IMPACT_TILT, impact_view
+from impact_runner import impact_job_dir
 from renders import (
     CGX_TIMEOUT,
     DEFAULT_DISPLAY,
@@ -44,6 +56,9 @@ BALL_TILT = 10
 """Degrees the ball GIFs look down from the side, so the plate's top face shows."""
 BALL_ZOOM = 0.75
 """How far the ball GIFs zoom out from the first frame, so the rebounding ball stays in view."""
+IMPACT_WINDOW = 4.5e-3
+"""Seconds of the centre impact run its GIF shows: the 3.8 ms contact and the ball's first
+20 mm of flight back."""
 SECONDS_PER_FRAME = 2
 """Seconds cgx gets per frame on top of CGX_TIMEOUT before it is killed."""
 
@@ -84,7 +99,18 @@ DROP_ANIMATION = Animation(
     "drawn at true scale and coloured by its von Mises stress in MPa on a fixed scale from 0 "
     f"to {DROP_STRESS_TOP:g} MPa, seen from −y and {BALL_TILT}° from above.",
 )
-ANIMATIONS = {1: (BED,), 2: (SQUEEZE_ANIMATION, DROP_ANIMATION)}
+IMPACT_ANIMATION = Animation(
+    "anim4-centre-impact.gif",
+    "Ball on the string bed, centre impact",
+    f"The {IMPACT_BALL_LEVEL.label} ball hitting the {IMPACT_BED_LEVELS[0].label} string bed "
+    f"at its centre crossing at {IMPACT.speed / 1e3:g} m/s, the frame clamped, over the first "
+    f"{IMPACT_WINDOW * 1e3:g} ms: the bed gives and the ball squashes, then both spring back "
+    "and the ball leaves. Seen from −y and "
+    f"{IMPACT_TILT}° from above: the half of the bed and of the ball behind the plane through "
+    "the crossing, at true scale. The strings are coloured by their z-displacement in mm on "
+    f"a fixed scale from −{-DEFLECTION_BOTTOM:g} to 0 mm; the ball is drawn plain.",
+)
+ANIMATIONS = {1: (BED,), 2: (SQUEEZE_ANIMATION, DROP_ANIMATION), 3: (IMPACT_ANIMATION,)}
 
 
 def animation_section(stage: int) -> list[str]:
@@ -140,6 +166,11 @@ def ball_script(frd_name: str, frames: list[int], top: float) -> str:
     return _script(f"read {frd_name}", view, frames, VON_MISES, 0.0, top)
 
 
+def impact_animation_script(frd_name: str, deck: ImpactDeck, frames: list[int]) -> str:
+    view = impact_view(deck, frames[0])
+    return _script(f"read {frd_name}", view, frames, OUT_OF_PLANE, DEFLECTION_BOTTOM, 0.0)
+
+
 def _script(
     read: str, view: list[str], frames: list[int], entity: int, low: float, high: float
 ) -> str:
@@ -193,6 +224,12 @@ def _datasets(frd: Path) -> tuple[list[str], list[float]]:
 
 def _jobs(stage: int, work_dir: Path) -> list[tuple[Animation, Path, str, int]]:
     """Each GIF of `stage` with the .frd it reads, its cgx script and its frame count."""
+    if stage == 3:
+        frd = _impact_frd(work_dir)
+        frames = frame_numbers(*_datasets(frd), "DISP", IMPACT_WINDOW)
+        deck = generate_impact_deck(IMPACT_BED_LEVELS[0], IMPACT_BALL_LEVEL)
+        return [(IMPACT_ANIMATION, frd, impact_animation_script(frd.name, deck, frames),
+                 len(frames))]  # fmt: skip
     if stage == 1:
         frd, _ = result_files(MESH_LEVELS[1], work_dir, FREE_VIBRATION)
         frames = frame_numbers(*_datasets(frd), "DISP", BED_WINDOW)
@@ -210,11 +247,17 @@ def _jobs(stage: int, work_dir: Path) -> list[tuple[Animation, Path, str, int]]:
     return jobs
 
 
+def _impact_frd(work_dir: Path) -> Path:
+    return impact_job_dir(work_dir, IMPACT_BED_LEVELS[0]) / "impact.frd"
+
+
 def main(argv: list[str] | None = None) -> int:
     args = _parse_args(argv)
     frds = [result_files(MESH_LEVELS[1], args.work_dir, FREE_VIBRATION)[0]]
     if args.stage == 2:
         frds = [result_files(BALL_MESH_LEVELS[0], args.work_dir, r)[0] for r in (SQUEEZE, DROP)]
+    if args.stage == 3:
+        frds = [_impact_frd(args.work_dir)]
     missing = [frd for frd in frds if not frd.is_file()]
     if missing:
         listed = "\n".join(f"  {frd}" for frd in missing)

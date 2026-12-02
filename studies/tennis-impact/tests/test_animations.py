@@ -6,8 +6,11 @@ from animations import (
     ball_script,
     bed_script,
     frame_numbers,
+    impact_animation_script,
 )
 from ball_renders import VON_MISES
+from benchmark_parameters import BALL_COARSE, MEDIUM
+from impact_deck import generate_impact_deck
 from renders import OUT_OF_PLANE
 
 
@@ -51,6 +54,20 @@ def test_bed_frames_show_the_out_of_plane_displacement_on_a_symmetric_scale():
     assert lines.count("min -0.1") == 2 and lines.count("max 0.1") == 2
 
 
+def test_impact_frames_show_the_strings_deflection_on_a_fixed_scale_under_the_plain_ball():
+    deck = generate_impact_deck(MEDIUM, BALL_COARSE)
+
+    script = impact_animation_script("impact.frd", deck, [1, 3, 5])
+    lines = script.splitlines()
+
+    assert frames_of(script) == [1, 3, 5]
+    assert f"ds 5 e {OUT_OF_PLANE}" in lines
+    assert lines.count("hcpy png") == 3
+    assert lines.count("min -30") == 3 and lines.count("max 0") == 3
+    assert "plus e BALLHALF k" in lines
+    assert lines[0] == "read impact.frd" and lines[-1] == "quit"
+
+
 def test_report_sections_embed_each_stage_gif_with_its_caption():
     for stage, stage_animations in ANIMATIONS.items():
         section = "\n".join(animation_section(stage))
@@ -59,6 +76,7 @@ def test_report_sections_embed_each_stage_gif_with_its_caption():
             assert f"(figures/{animation.name})" in section
             assert animation.caption in section
     assert "--stage 2" in "\n".join(animation_section(2))
+    assert "--stage 3" in "\n".join(animation_section(3))
 
 
 def test_missing_solver_output_writes_nothing_and_exits_1(tmp_path, capsys):
@@ -66,4 +84,14 @@ def test_missing_solver_output_writes_nothing_and_exits_1(tmp_path, capsys):
 
     assert code == 1
     assert "Missing solver output" in capsys.readouterr().err
+    assert not (tmp_path / "figures").exists()
+
+
+def test_stage_3_missing_centre_impact_output_writes_nothing_and_exits_1(tmp_path, capsys):
+    code = animations.main(
+        ["--stage", "3", "--work-dir", str(tmp_path), "--output-dir", str(tmp_path)]
+    )
+
+    assert code == 1
+    assert str(tmp_path / "medium" / "impact" / "impact.frd") in capsys.readouterr().err
     assert not (tmp_path / "figures").exists()
