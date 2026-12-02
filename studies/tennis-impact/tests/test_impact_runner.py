@@ -89,7 +89,7 @@ def test_centre_contact_time_is_counted_in_increments_not_printed_times(centre_i
 
 
 @needs_ccx
-def test_centre_contact_force_history_rises_from_zero_to_its_peak_and_falls_back(centre_impact):
+def test_centre_contact_force_history_rises_to_its_peak_and_falls_back_to_zero(centre_impact):
     deck = generate_impact_deck(MEDIUM, BALL_COARSE)
     dat = centre_impact.work_dir / "medium" / "impact" / "impact.dat"
 
@@ -97,7 +97,9 @@ def test_centre_contact_force_history_rises_from_zero_to_its_peak_and_falls_back
 
     times, forces = zip(*history, strict=True)
     assert list(times) == sorted(times)
-    assert forces[0] == 0.0 and forces[-1] == 0.0
+    # The ball meets the bed after 33 µs, before the first printed time at 50 µs.
+    assert 0 < forces[0] < 0.05 * max(forces)
+    assert forces[-1] == 0.0
     assert max(forces) == centre_impact.result.peak_force
     touching = [t for t, force in history if force > 0]
     # The run prints every output interval; the force job times the contact per increment.
