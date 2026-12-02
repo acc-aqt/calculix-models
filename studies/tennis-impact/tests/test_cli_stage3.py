@@ -74,6 +74,31 @@ def test_medium_centre_impact_writes_report_stage3_and_exits_0(tmp_path, capsys,
 
 
 @needs_ccx
+def test_stage_3_also_runs_the_edge_impact_of_the_figures_on_the_medium_bed(
+    tmp_path, centre_impact
+):
+    # A ccx stand-in that replays the centre impact for every job and notes where it ran.
+    solved = centre_impact.work_dir / "medium" / "impact"
+    log = tmp_path / "jobs.log"
+    ccx = fake_ccx(
+        tmp_path,
+        f'echo "$PWD" >> "{log}"; cp "{solved}/$2.dat" .; '
+        f'if [ -f "{solved}/$2.frd" ]; then cp "{solved}/$2.frd" .; fi\n'
+        "echo ' Job finished'",
+    )
+
+    code, report = run_stage3(tmp_path, "--levels", "medium", ccx=ccx)
+
+    assert code == 0
+    work = tmp_path / "work" / "medium"
+    assert sorted(set(log.read_text().splitlines())) == [
+        str(work / "impact"),
+        str(work / "impact-260"),
+    ]
+    assert re.search(r"^\| medium \| coarse \| \(99\.0, -7\.3\) \|", report.read_text(), re.M)
+
+
+@needs_ccx
 def test_a_tripped_guard_stops_stage_3_without_writing_a_report(tmp_path, capsys):
     # A ccx stand-in that hands back the run of the over-critical variant, whose Δt is
     # 2 × Δt_crit.

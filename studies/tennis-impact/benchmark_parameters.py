@@ -249,3 +249,9 @@ it folds around the string nodes. The coarse ball holds both guards on both beds
 IMPACT_BED_LEVELS = (MEDIUM, FINE)
 """The bed levels stage 3 runs by default. The probe found that the coarse bed blows up with
 either ball, whatever the time increment or the penalty."""
+EDGE_CROSSING = 260
+"""The crossing of the edge impact that benchmark.py --stage 3 runs on the medium bed for the
+figures: (99, −7.29) mm, 60 % of the way out along the head's long axis and 65 mm from the
+nearest clamped end. The ball puts string nodes into contact up to 34 mm from the crossing, so
+its contact patch stays two bays inside the frame. At the next crossing out, (115.5, −7.29) mm,
+the patch reaches the last free nodes before the frame, 15 mm from a clamped end."""
