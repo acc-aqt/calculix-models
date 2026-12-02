@@ -367,6 +367,142 @@ and forward deformation 0.56–0.74 cm. The drop height of 254 cm onto a granite
 ITF's [ball approval tests](https://www.itftennis.com/media/2100/balls-ball-approval-tests.pdf);
 the 8.165 kg load and the preload are from secondary sources.
 
+## Stage-3 contact probe: the ball on the string bed
+
+Stage 3 puts the stage-2 ball on the stage-1 string bed. Before any deck generator was written,
+a probe ([issue #73](https://github.com/acc-aqt/calculix-models/issues/73), for the stage-3
+spec [#72](https://github.com/acc-aqt/calculix-models/issues/72)) built the decks by hand from
+the two existing generators. The ball is centred over the centre crossing with its pole 1 mm
+above the bed, and it moves at 30 m/s towards the bed. Each run is one explicit step of
+gap/v + 10 ms. Every string node except the clamped ends is in a node-based slave surface
+(`*SURFACE, TYPE=NODE`) on the ball's element faces, with a linear penalty. Neither the scripts
+nor their decks are committed. They printed the ball's and the strings' U and V, the ball's and
+the springs' ELSE totals and `*CONTACT PRINT` CDIS and CSTR about 200 times per run.
+
+### Penalty units and value for a node-based slave
+
+The ccx 2.24 source settles this. In `gencontelem_n2f.f` a slave node's contact area is the sum
+of its shares of the slave faces around it, so a node-based slave gets an area of zero. In
+`springforc_n2f.f` a spring with zero area takes the area of the **master** face it projects
+onto instead: 4·|J| at the projection point for a quadrilateral, which is the face's area, or
+|J|/2 for a triangle. The spring force is then K · A_master · δ. A two-node test confirmed this:
+a point mass on a node-based slave, falling onto one fixed C3D8 face of side a, bounced with the
+contact time of a spring k = K·a², within 1.4 % for a = 2 and 4 mm and with the node off the
+face's centre.
+
+- **Units.** The slope K stays a pressure per unit overclosure, N/mm³, as in stage 2. The area
+  that multiplies it is the area of the ball's face under the string node, not an area of the
+  string.
+- **Value.** K = 10·E/h with the ball's h is kept: 2.315 N/mm³ for the medium ball
+  (h = 6.10 mm, faces of 36.4 mm² on average and 42.3 mm² at most), 1.171 N/mm³ for the coarse
+  ball (h = 12.0 mm, faces up to 159 mm²). A string node's spring is then K·A_face ≈ 10·E·h,
+  85–98 N/mm on the medium ball and up to 186 N/mm on the coarse ball, the same per-node spring
+  as stage 2's.
+- **Contact energy.** The energy guard's contact term is ½·K·A_face·δ² per string node in
+  contact, with A_face the area of the deformed ball face the node lies on. The probe took the
+  face whose centroid is nearest the node.
+
+### The time increment
+
+ccx's spring between a slave of mass m_s and a master of mean nodal mass m_m has the limit
+1.96·√(m_r/k), with m_r the reduced mass of m_s/2 and m_m/2 (`calcstabletimeinccont.f`). A
+string node is much lighter than a ball node, so the bound against a fixed master,
+2·√((m_s/2)/(K·A_face,max)), used by stage 2 already, is the one to use. With the lightest
+string node and the medium ball's largest face, the limits are:
+
+| Bed | Bed Δt_crit (s) | Ball (medium) Δt_crit (s) | Contact Δt_crit (s) | Bed and contact together (s) |
+|---|---:|---:|---:|---:|
+| coarse | 3.740e-06 | 1.392e-05 | 2.356e-05 | 3.693e-06 |
+| medium | 5.042e-07 | 1.392e-05 | 5.364e-06 | 5.019e-07 |
+| fine | 2.183e-07 | 1.392e-05 | 3.793e-06 | 2.179e-07 |
+
+The bed governs on every level. The contact spring is about 98 N/mm, small next to a string
+node's own row sum of several thousand N/mm. The last column is the Gershgorin bound with the
+contact spring added to the string node's row (R_n + 2·k_c), and it is within 1.3 % of the
+bed's own limit. Δt = 0.5 × the smallest of these, set with `DIRECT` as before. ccx does not
+check this limit itself: it estimates the contact springs' limit right after it creates them,
+while a node-based slave's area is still zero. So it sees no stiffness, never scales a spring
+and prints nothing about it.
+
+### Strings pass into the ball, and the runs go unstable
+
+Only nodes are checked for contact. The probe measured how far string segments went into the
+deformed ball at peak force: the quarter and mid points of every segment near the ball, against
+the ball's deformed surface. It also tracked the stage-2 guards: the energy drift against the
+incoming 25 965 N·mm (the ball's and the strings' kinetic energy, ΔELSE of the ball and the
+springs since t = 0, and the contact springs), and the deepest string node in the ball against
+0.15·h.
+
+| Bed | Ball | Variant | Run (ms) | Max energy drift (%) | Deepest node (mm) | 0.15·h (mm) | Deepest segment point (mm) | Outcome |
+|---|---|---|---:|---:|---:|---:|---:|---|
+| coarse | medium | as specified | 10.03 | NaN after 1.4 ms | 3.42 | 0.91 | 8.7 | blows up |
+| coarse | medium | Δt × 0.25 | 3.03 | NaN after 1.45 ms | 6.83 | 0.91 | 11.1 | blows up |
+| coarse | medium | K × 10 | 6.03 | NaN after 1.0 ms | 2.55 | 0.91 | – | blows up |
+| coarse | medium | K × 30 | 6.03 | NaN after 1.1 ms | 0.19 | 0.91 | 5.9 | blows up |
+| coarse | coarse | as specified | 3.03 | 264 | 3.50 | 1.81 | 8.4 | fails |
+| medium | medium | as specified | 10.03 | 35 | 1.69 | 0.91 | 6.6 | fails |
+| medium | medium | K × 10 | 2.53 | 23 | 0.55 | 0.91 | 4.5 | fails |
+| fine | medium | as specified | 2.53 | 1.8 | 0.69 | 0.91 | 0.7 | marginal |
+| fine | medium | K × 3 | 2.53 | 1.3 | 0.41 | 0.91 | 0.6 | fails |
+| medium | coarse | as specified | 10.03 | 0.11 | 0.62 | 1.81 | 1.1 | holds |
+| fine | coarse | as specified | 10.03 | 0.05 | 0.37 | 1.81 | 1.4 | holds |
+
+- **On the coarse bed the strings cut into the ball.** The string nodes are 14.6 and 16.5 mm
+  apart, more than the medium ball's 6.1 mm faces, and the soft ball bulges between them. At
+  peak force, points on the string segments were 6–11 mm inside the ball while the nodes
+  themselves were 0.2–7 mm in. The energy starts to grow at about 0.5 ms, when the ball has
+  wrapped around the first few nodes, and the run ends in NaN by 1.5 ms.
+- **It is not the time increment and not the penalty.** A quarter of the Δt blew up the same
+  way, and so did 10 and 30 times the penalty. K × 30 holds the nodes to 0.19 mm, but the
+  segments still run 5.9 mm inside the ball. The ball's faces fold around the nodes, and a node
+  on a folded, concave master surface jumps between faces of different area and normal from
+  one increment to the next. Each jump changes its spring force, and that feeds energy in.
+- **The ball's faces must be larger than the bed's bays.** The coarse ball, with faces of
+  about 12 mm, held both guards over the whole run on the medium bed (nodes 7.3 and 8.25 mm
+  apart, 0.11 % drift) and on the fine bed (0.05 %), with its segments about as deep as its
+  nodes. The
+  medium ball on the medium bed (6.1 mm faces over the same nodes) drifted by 35 %. On the fine
+  bed (nodes 3.6 and 4.1 mm apart) its segments stayed clear of the ball, but the drift still
+  passed 1 % after peak compression and was rising at 2.5 ms: 1.8 % with K, 1.3 % with 3·K.
+
+### Cost of one centre impact
+
+One job at a time, `OMP_NUM_THREADS=1`, on an Apple M2 Pro, with no other `ccx` process running
+(checked with `pgrep` at the start of each run). The run is gap/v + 10 ms, 10.03 ms:
+
+| Bed | Ball | Increments | Wall time (s) | Contact | Guards |
+|---|---|---:|---:|---|---|
+| coarse | medium | 5 434 | 107 | blew up at 1.4 ms | fail |
+| medium | medium | 39 979 | 758 | ended at 4.05 ms | fail (35 % drift) |
+| medium | coarse | 40 136 | 182 | ended at 3.80 ms | hold |
+| fine | coarse | 92 210 | 674 | ended at 3.76 ms | hold |
+
+The spec estimated about 6 minutes on the coarse bed and 40 on the medium bed. The medium bed
+with the medium ball takes 12.6 minutes, about 19 ms per increment. The bed's increments cost
+little: with the coarse ball the same 40 000 increments take 3 minutes. Contact had ended long
+before the 10 ms tail ran out in every run that stayed finite, with contact times of 3.75 ms
+(medium bed, coarse ball) and 4.0 ms (medium bed, medium ball) counted between printed frames
+50 µs apart. The coarse-ball contact time is below the 4–6 ms string-bed band of #72.
+
+With the coarse ball, the medium and the fine bed agree: a lossless apparent COR of 0.984
+against 0.982 and a contact time of 3.75 against 3.71 ms. Both differences are inside the
+bed-level tolerances of #72 (0.01 and 0.1 ms), though the contact times are read from frames
+50 µs apart. Peak contact force, summed over the contact springs, was 1969 and 1887 N, and the centre crossing went 26.6 and 26.8 mm
+down.
+
+### What the probe means for stage 3
+
+- The coarse bed cannot be a contact partner for either ball, so the bed-level study cannot
+  pick it, and the "coarsest bed within tolerance of fine" rule starts at the medium bed.
+- The medium ball fails the energy guard on the medium bed and on the fine bed. The coarse
+  ball holds it on both. On the plate in stage 2, the coarse ball was within 0.014 of the
+  medium ball's COR and 0.07 ms of its contact time.
+- The probe proposes, for #72: run stage 3 with the coarse ball, which #72 had planned as the
+  medium ball. The grid would use the medium bed at about 3 minutes per run, and the fine bed,
+  at about 11 minutes, would be the bed-level check. A medium-ball run needs at least the
+  fine bed and a fix for its drift. At the 22.8 ms per increment of the fine-bed probe (23 325
+  increments in 531 s, alone), a full run of 92 000 increments would take about 35 minutes.
+
 ## Gotchas found probing ccx 2.24
 
 These are why the model looks the way it does. Issue #39 records the first three, and it is
@@ -416,6 +552,15 @@ the T3D2 expansion and the thermal pre-tension; ADR 0006 records why the ball is
   third step while every velocity stayed the same, so the drop run's energy-drift guard (1 %)
   would trip on a multi-step deck. The committed drop deck has a single step and is not
   affected.
+- **A node-based slave takes the master face's area.** With `*SURFACE, TYPE=NODE` as the slave
+  of a node-to-surface penalty contact, ccx multiplies the pressure slope K by the area of the
+  master face under the node. Its own contact time-increment check sees no spring at all. See
+  the [stage-3 contact probe](#stage-3-contact-probe-the-ball-on-the-string-bed).
+- **A node with only a MASS element has no degrees of freedom.** In the probe's two-node test,
+  a point mass with nothing but a MASS element kept its initial velocity straight through a
+  contact face, with a contact pressure printed but no force acting on it. ccx warned "no
+  degrees of freedom in the model". A very soft SPRINGA to a fixed node gave it its degrees of
+  freedom back. String nodes always have springs, so the bed is not affected.
 
 Two smaller ones from the deck generator:
 
