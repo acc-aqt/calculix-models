@@ -68,6 +68,9 @@ def test_medium_centre_impact_writes_report_stage3_and_exits_0(tmp_path, capsys,
     )
     assert re.search(rf"^\| medium \| coarse \| {result.increments} \| \d+\.\d \|$", text, re.M)
     assert not re.search(r"^\| fine \|", text, re.MULTILINE)
+    # Without the grid switch, no grid.
+    assert "## Grid" not in text
+    assert not (tmp_path / "work" / "medium" / "grid").exists()
     out = capsys.readouterr().out
     assert str(report) in out
     assert "Verdict: not evaluated" in out
@@ -119,6 +122,101 @@ def test_stage_3_starts_on_the_medium_bed_with_the_coarse_ball_by_default(tmp_pa
     deck = (tmp_path / "work" / "medium" / "impact" / "impact.inp").read_text()
     # 885 bed nodes and the coarse ball's 321.
     assert len(deck_nodes(deck)) == 885 + 321
+
+
+REPLAY = 'cp "{solved}/$2.dat" .; if [ -f "{solved}/$2.frd" ]; then cp "{solved}/$2.frd" .; fi'
+"""Shell lines that hand back the .dat and .frd a real job of the same name left in `solved`."""
+
+
+def grid_ccx(tmp_path, solved, grid_job):
+    """A ccx stand-in that replays the real centre run in `solved` for the centre study and
+    runs the shell lines `grid_job` for every grid job."""
+    return fake_ccx(
+        tmp_path,
+        'case "$PWD" in */grid/*)\n'
+        f"{grid_job}\n"
+        ";;\nesac\n"
+        f'{REPLAY.format(solved=solved)}\necho " Job finished"',
+    )
+
+
+@needs_ccx
+def test_the_grid_runs_its_points_as_single_threaded_jobs_after_the_centre_study(
+    tmp_path, capsys, monkeypatch, centre_impact
+):
+    monkeypatch.setattr("os.cpu_count", lambda: 10)
+    log = tmp_path / "jobs.log"
+    ccx = grid_ccx(
+        tmp_path,
+        centre_impact.work_dir / "medium" / "impact",
+        f'echo "$PWD $OMP_NUM_THREADS" >> "{log}"; exit 201',
+    )
+
+    code, report = run_stage3(
+        tmp_path, "--levels", "medium", "--grid", "--grid-spacing", "5", ccx=ccx
+    )
+
+    assert code == 2
+    assert not report.exists()
+    jobs = sorted(log.read_text().splitlines())
+    # Spacing 5 leaves three crossings of the medium bed, all started at once.
+    assert len(jobs) == 3
+    assert all(job.startswith(str(tmp_path / "work" / "medium" / "grid")) for job in jobs)
+    assert all(job.endswith(" 1") for job in jobs)
+    assert "no report written" in capsys.readouterr().err
+
+
+@needs_ccx
+def test_the_grid_runs_at_most_cores_minus_2_jobs_at_once(tmp_path, monkeypatch, centre_impact):
+    monkeypatch.setattr("os.cpu_count", lambda: 4)
+    log = tmp_path / "jobs.log"
+    ccx = grid_ccx(
+        tmp_path,
+        centre_impact.work_dir / "medium" / "impact",
+        f'echo start >> "{log}"; sleep 0.5; echo end >> "{log}"; exit 201',
+    )
+
+    run_stage3(tmp_path, "--levels", "medium", "--grid", "--grid-spacing", "4", ccx=ccx)
+
+    running, most = 0, 0
+    for event in log.read_text().split():
+        running += 1 if event == "start" else -1
+        most = max(most, running)
+    assert most == 2
+
+
+@needs_ccx
+def test_the_grid_adds_its_table_best_bounce_spot_expectations_and_map_to_the_report(
+    tmp_path, capsys, centre_impact
+):
+    solved = centre_impact.work_dir / "medium" / "impact"
+    # Every grid point replays the centre run, so every point bounces alike.
+    ccx = grid_ccx(
+        tmp_path, solved, f'{REPLAY.format(solved=solved)}; echo " Job finished"; exit 0'
+    )
+
+    code, report = run_stage3(
+        tmp_path, "--levels", "medium", "--grid", "--grid-spacing", "5", ccx=ccx
+    )
+
+    assert code == 0
+    text = report.read_text()
+    result = centre_impact.result
+    lossless, corrected = f"{result.cor:.3f}", f"{result.loss_corrected_cor:.3f}"
+    assert "## Grid" in text
+    assert "spacing 5" in text
+    for x, y in [("0.0", "-7.3"), ("82.5", "-7.3"), ("0.0", "-80.2")]:
+        assert re.search(rf"^\| \({x}, {y}\) \| {lossless} \| {corrected} \| ", text, re.MULTILINE)
+    assert re.search(r"total wall time of \d+ s", text)
+    assert "## Best-bounce spot" in text
+    assert f"(0.0, ±7.3) mm, loss-corrected apparent COR {corrected}" in text
+    assert "e_ball = 0.73" in text and "e_ball = 0.76" in text
+    assert "## Expectations" in text
+    # Every point bounces alike, so the best-bounce spot is the centre and nothing rises.
+    assert text.split("## Expectations")[1].count("| **held** |") == 2
+    assert "![Loss-corrected apparent COR map](figures/map-loss-corrected-cor.png)" in text
+    assert (tmp_path / "figures" / "map-loss-corrected-cor.png").stat().st_size > 0
+    assert "3 grid points" in capsys.readouterr().out
 
 
 def test_ball_level_flag_picks_the_ball(tmp_path):

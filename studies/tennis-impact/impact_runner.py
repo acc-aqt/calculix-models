@@ -1,7 +1,10 @@
 """Stage-3 runner: a bed impact deck -> ccx -> .dat -> the bed impact run's result."""
 
 import math
+import os
 import time
+from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -9,10 +12,10 @@ import numpy as np
 
 from ball import BALL_ELEMENTS, BALL_NODES, POLE, TOP_POLE, surface_element_size
 from ball_runner import PENETRATION_TOLERANCE, increments_run
-from benchmark_parameters import BallMeshLevel, MeshLevel
+from benchmark_parameters import GRID, BallMeshLevel, MeshLevel
 from dat import CONTACT_ELEMENTS, TOTAL, NodalValues, read_printed_histories
 from deck import STRING_NODES
-from impact_deck import ImpactDeck, generate_impact_deck
+from impact_deck import ImpactDeck, generate_impact_deck, plan_grid
 from runner import ENERGY_DRIFT_TOLERANCE, CcxError, GuardError, SpringEnergy, run_ccx
 
 FORCE_JOB_MARGIN = 2
@@ -100,16 +103,84 @@ def run_impact(
     return run_impact_deck(deck, work_dir / bed_level.name / deck.run, ccx)
 
 
-def run_impact_deck(deck: ImpactDeck, job_dir: Path, ccx: Path) -> ImpactResult:
+def run_impact_deck(
+    deck: ImpactDeck, job_dir: Path, ccx: Path, threads: int | None = None
+) -> ImpactResult:
     """Solve the run, check its guards, then solve its force job, cut short after the contact,
-    for the contact time. Raises CcxError or GuardError."""
+    for the contact time. `threads` sets ccx's OMP_NUM_THREADS. Raises CcxError or
+    GuardError."""
     started = time.perf_counter()
-    dat = run_ccx(deck, job_dir, ccx)
+    dat = run_ccx(deck, job_dir, ccx, threads)
     frames = _Frames.of(deck, dat)
     frames.check_guards()
-    force_dat = run_ccx(deck.force_job(frames.contact_ended_by()), job_dir, ccx)
+    force_dat = run_ccx(deck.force_job(frames.contact_ended_by()), job_dir, ccx, threads)
     wall_time = time.perf_counter() - started
     return frames.result(dat, force_dat, wall_time)
+
+
+@dataclass(frozen=True)
+class GridResult:
+    results: tuple[ImpactResult, ...]
+    """One bed impact run per grid point, from the centre outwards."""
+    spacing: int
+    patch_radius: float
+    jobs: int
+    """How many ccx jobs ran at once, one thread each."""
+    wall_time: float
+    """The whole grid's wall time in s."""
+
+
+def grid_jobs() -> int:
+    """How many grid points run at once: every core but two, at least one."""
+    return max(1, (os.cpu_count() or 1) - 2)
+
+
+def run_grid(
+    bed_level: MeshLevel,
+    ball_level: BallMeshLevel,
+    work_dir: Path,
+    ccx: Path,
+    spacing: int = GRID.spacing,
+    patch_radius: float = GRID.patch_radius,
+    on_result: Callable[[ImpactResult], None] | None = None,
+) -> GridResult:
+    """A bed impact run at every crossing plan_grid picks, each in
+    work_dir/<bed level>/grid/<crossing> as its own single-threaded ccx job, grid_jobs() at
+    once. `on_result` hears of each run as it finishes. The first CcxError or GuardError stops
+    the grid: no more runs start, those running finish, and the error is raised."""
+    crossings = plan_grid(bed_level, spacing, patch_radius)
+    jobs = grid_jobs()
+    started = time.perf_counter()
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        futures = {
+            pool.submit(_run_grid_point, bed_level, ball_level, crossing, work_dir, ccx): crossing
+            for crossing in crossings
+        }
+        results = {}
+        try:
+            for future in as_completed(futures):
+                result = future.result()
+                results[futures[future]] = result
+                if on_result:
+                    on_result(result)
+        except CcxError:
+            pool.shutdown(wait=True, cancel_futures=True)
+            raise
+    return GridResult(
+        results=tuple(results[c] for c in crossings),
+        spacing=spacing,
+        patch_radius=patch_radius,
+        jobs=jobs,
+        wall_time=time.perf_counter() - started,
+    )
+
+
+def _run_grid_point(
+    bed_level: MeshLevel, ball_level: BallMeshLevel, crossing: int, work_dir: Path, ccx: Path
+) -> ImpactResult:
+    deck = generate_impact_deck(bed_level, ball_level, crossing)
+    job_dir = work_dir / bed_level.name / "grid" / str(crossing)
+    return run_impact_deck(deck, job_dir, ccx, threads=1)
 
 
 class _Frames:

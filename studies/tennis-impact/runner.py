@@ -136,12 +136,14 @@ def ccx_version(ccx: Path) -> str:
     return match.group(0)
 
 
-def run_ccx(deck: Deck, job_dir: Path, ccx: Path) -> Path:
+def run_ccx(deck: Deck, job_dir: Path, ccx: Path, threads: int | None = None) -> Path:
     """Write the deck into job_dir as job `deck.run`, solve it and return the .dat path.
-    Raises CcxError."""
+    `threads` sets OMP_NUM_THREADS for the job; None leaves ccx its own choice. Raises
+    CcxError."""
     job_dir.mkdir(parents=True, exist_ok=True)
     (job_dir / f"{deck.run}.inp").write_text(deck.text)
-    completed = _run([str(ccx), "-i", deck.run], cwd=job_dir)
+    env = None if threads is None else {**os.environ, "OMP_NUM_THREADS": str(threads)}
+    completed = _run([str(ccx), "-i", deck.run], cwd=job_dir, env=env)
     output = completed.stdout + completed.stderr
     dat = job_dir / f"{deck.run}.dat"
     if completed.returncode != 0 or "Job finished" not in output or not dat.is_file():
@@ -151,9 +153,13 @@ def run_ccx(deck: Deck, job_dir: Path, ccx: Path) -> Path:
     return dat
 
 
-def _run(command: list[str], cwd: Path | None) -> subprocess.CompletedProcess:
+def _run(
+    command: list[str], cwd: Path | None, env: dict[str, str] | None = None
+) -> subprocess.CompletedProcess:
     try:
-        return subprocess.run(command, cwd=cwd, capture_output=True, text=True, check=False)
+        return subprocess.run(
+            command, cwd=cwd, env=env, capture_output=True, text=True, check=False
+        )
     except OSError as error:
         raise CcxError(f"could not run {command[0]}: {error}") from error
 

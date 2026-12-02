@@ -1,15 +1,22 @@
 """Markdown report of the tennis-impact stage-3 bed impact runs."""
 
+import itertools
+import math
 from collections.abc import Sequence
+from dataclasses import replace
 
 from ball_runner import PENETRATION_TOLERANCE
 from benchmark_parameters import BallParameters, BenchmarkParameters, ImpactParameters
-from impact_runner import ImpactResult
+from impact_runner import GridResult, ImpactResult
 from runner import ENERGY_DRIFT_TOLERANCE
 
 NOT_EVALUATED = "not evaluated"
 """The stage-3 verdict until the centre study (#75) adds the contact-time check and the
 bed-level rule."""
+COR_DIGITS = 6
+"""Loss-corrected apparent CORs equal to this many decimals count as equal when the grid
+points are compared: the ball's lumped masses differ in the last digits from crossing to
+crossing."""
 
 
 def render_impact_report(
@@ -18,7 +25,19 @@ def render_impact_report(
     bed: BenchmarkParameters,
     ball: BallParameters,
     ccx_version: str,
+    grid: GridResult | None = None,
+    cor_map: str | None = None,
 ) -> str:
+    """The report of the centre runs `results` and, when it ran, the grid with its map, the
+    image at the relative link `cor_map`."""
+    grid_sections = []
+    if grid is not None:
+        grid_sections = [
+            *_grid_section(grid),
+            *_best_bounce_section(grid, params),
+            *_map_section(cor_map),
+            *_expectations_section(grid),
+        ]
     lines = [
         "# Tennis impact stage 3: ball on the string bed report",
         "",
@@ -35,9 +54,138 @@ def render_impact_report(
         *_energy_section(results),
         *_guards_section(results),
         *_cost_section(results),
+        *grid_sections,
         *_verdict_section(),
     ]
     return "\n".join(lines)
+
+
+def best_bounce(grid: GridResult) -> ImpactResult:
+    """The grid point with the highest loss-corrected apparent COR; of equal ones, to
+    COR_DIGITS, the one nearest the centre."""
+    return max(
+        grid.results,
+        key=lambda r: (round(r.loss_corrected_cor, COR_DIGITS), -math.hypot(*r.crossing_position)),
+    )
+
+
+def _grid_section(grid: GridResult) -> list[str]:
+    hours = grid.wall_time / 3600
+    lines = [
+        "## Grid",
+        "",
+        f"{len(grid.results)} grid points on the {grid.results[0].bed_level.name} bed with the "
+        f"{grid.results[0].ball_level.name} ball: the crossings with x ≥ 0 and y ≤ 0, at "
+        f"spacing {grid.spacing} ({_every(grid.spacing)} along x and along y from the centre "
+        "crossing), whose contact patch, a circle of "
+        f"{grid.patch_radius:g} mm around them, lies inside the head. The bed is symmetric "
+        "about both axes, so each point stands for its mirror images too. The points ran as "
+        f"single-threaded ccx jobs, {grid.jobs} at once, for a total wall time of "
+        f"{grid.wall_time:.0f} s ({hours:.1f} h). Each point's wall time is its run's and its "
+        "force job's together. Both guards held on every point.",
+        "",
+        "| Crossing (x, y) (mm) | Lossless COR | Loss-corrected COR | Contact time (ms) "
+        "| Peak contact force (N) | Peak bed deflection (mm) | Energy drift (%) "
+        "| Increments | Wall time (s) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
+    ]
+    lines += [
+        f"| ({r.crossing_position[0]:.1f}, {r.crossing_position[1]:.1f}) | {r.cor:.3f} "
+        f"| {r.loss_corrected_cor:.3f} | {r.contact_time * 1e3:.2f} | {r.peak_force:.0f} "
+        f"| {r.peak_bed_deflection:.1f} | {r.energy_drift * 100:.2f} | {r.increments} "
+        f"| {r.wall_time:.0f} |"
+        for r in grid.results
+    ]
+    return [*lines, ""]
+
+
+def _best_bounce_section(grid: GridResult, params: ImpactParameters) -> list[str]:
+    best = best_bounce(grid)
+    low, high = (replace(best, ball_restitution=e) for e in params.restitution_band)
+    return [
+        "## Best-bounce spot",
+        "",
+        f"The best-bounce spot is the crossing at {_mirrored(best.crossing_position)} mm, "
+        f"loss-corrected apparent COR {best.loss_corrected_cor:.3f} (lossless "
+        f"{best.cor:.3f}). Across the ITF band its loss-corrected apparent COR is "
+        f"{low.loss_corrected_cor:.3f} at e_ball = {low.ball_restitution:g} and "
+        f"{high.loss_corrected_cor:.3f} at e_ball = {high.ball_restitution:g}.",
+        "",
+    ]
+
+
+def _map_section(cor_map: str | None) -> list[str]:
+    if cor_map is None:
+        return []
+    return [
+        "## Map",
+        "",
+        f"![Loss-corrected apparent COR map]({cor_map})",
+        "",
+        "*The loss-corrected apparent COR over the head, seen from +z with x along the head's "
+        "long axis: filled contours between the grid points (black dots), mirrored from one "
+        "quadrant to the whole head, inside the head outline. Grey: the strings. Orange "
+        "stars: the best-bounce spot and its mirror images.*",
+        "",
+    ]
+
+
+def _expectations_section(grid: GridResult) -> list[str]:
+    best = best_bounce(grid)
+    near = math.hypot(*best.crossing_position) <= grid.patch_radius
+    falling = _falls_outwards(grid)
+    return [
+        "## Expectations",
+        "",
+        "There is no published map of the apparent COR on a clamped bed, so these are "
+        "expectations, reported and discussed but not part of the verdict.",
+        "",
+        "| Expectation | Rule | Outcome |",
+        "|---|---|---|",
+        "| The best-bounce spot sits close to the centre, where the bed is softest "
+        f"| the best-bounce spot within the contact patch's radius, {grid.patch_radius:g} mm, "
+        f"of the head centre | {_held(near)} |",
+        "| The loss-corrected apparent COR falls towards the edge of the head "
+        "| along the centre row and the centre column of the grid it never rises going out "
+        f"from the centre crossing | {_held(falling)} |",
+        "",
+    ]
+
+
+def _falls_outwards(grid: GridResult) -> bool | None:
+    """Whether the loss-corrected COR never rises going out along the grid's centre row and
+    centre column; None when neither has two points."""
+    cx, cy = grid.results[0].crossing_position
+    row = sorted((r for r in grid.results if r.crossing_position[1] == cy),
+                 key=lambda r: r.crossing_position[0])  # fmt: skip
+    column = sorted((r for r in grid.results if r.crossing_position[0] == cx),
+                    key=lambda r: -r.crossing_position[1])  # fmt: skip
+    lines = [line for line in (row, column) if len(line) > 1]
+    if not lines:
+        return None
+    return all(
+        round(b.loss_corrected_cor, COR_DIGITS) <= round(a.loss_corrected_cor, COR_DIGITS)
+        for line in lines
+        for a, b in itertools.pairwise(line)
+    )
+
+
+def _held(outcome: bool | None) -> str:
+    if outcome is None:
+        return "not testable: too few grid points"
+    return "**held**" if outcome else "**did not hold**"
+
+
+def _mirrored(position: tuple[float, float]) -> str:
+    """(x, y) as it stands for its mirror images, e.g. (±16.5, ±7.3)."""
+    return "(" + ", ".join(f"±{abs(v):.1f}" if round(v, 1) else "0.0" for v in position) + ")"
+
+
+def _every(spacing: int) -> str:
+    if spacing == 1:
+        return "every crossing"
+    ordinal = {2: "second", 3: "third"}.get(spacing, f"{spacing}th")
+    return f"every {ordinal} crossing"
 
 
 def _parameters_section(
