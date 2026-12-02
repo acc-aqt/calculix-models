@@ -313,34 +313,47 @@ def energy_drift(
     deck: Deck, params: BenchmarkParameters, displacements: History, velocities: History
 ) -> float:
     """The largest |E − E₀| / E₀, E = kinetic + spring energy at each printed time and E₀ the
-    kinetic energy of the initial velocities, the bed starting undeformed.
-
-    A spring at elongation Δ carries T₀ + k·Δ with k = EA/L_e, so it stores T₀·Δ + k·Δ²/2.
-    Δ is computed as (2·d·δ + |δ|²) / (|d + δ| + L), d the segment and δ the change of its end
-    displacements: |d + δ| − L without the cancellation, so the tiny elongations of an
-    out-of-plane swing stay exact. inf when ccx printed a non-finite value.
+    kinetic energy of the initial velocities, the bed starting undeformed. inf when ccx
+    printed a non-finite value.
     """
     nodes = list(deck.nodes)
-    index = {n: i for i, n in enumerate(nodes)}
     masses = np.array([deck.nodal_masses[n] for n in nodes])
-    a = np.array([index[p] for p, _ in deck.segments])
-    b = np.array([index[q] for _, q in deck.segments])
-    positions = np.array([deck.nodes[n] for n in nodes])
-    d = positions[b] - positions[a]
-    lengths = np.linalg.norm(d, axis=1)
-    stiffness = params.axial_stiffness / lengths
+    spring_energy = SpringEnergy(deck, params)
     initial = 0.5 * sum(deck.nodal_masses[n] * v**2 for n, v in deck.initial_velocities.items())
     largest = 0.0
     for (_, u_at), (_, v_at) in zip(displacements, velocities, strict=True):
-        u = np.array([u_at[n] for n in nodes])
         v = np.array([v_at[n] for n in nodes])
-        delta = u[b] - u[a]
-        current = np.linalg.norm(d + delta, axis=1)
-        elongation = np.sum(delta * (2 * d + delta), axis=1) / (current + lengths)
-        spring = np.sum(params.pre_tension * elongation + 0.5 * stiffness * elongation**2)
         kinetic = 0.5 * np.sum(masses * np.sum(v**2, axis=1))
-        drift = abs(kinetic + spring - initial) / initial
+        drift = abs(kinetic + spring_energy(u_at) - initial) / initial
         if not math.isfinite(drift):
             return math.inf
         largest = max(largest, drift)
     return largest
+
+
+class SpringEnergy:
+    """The energy stored in the bed's springs in N·mm since the bed was at rest, from the
+    string nodes' displacements.
+
+    A spring at elongation Δ carries T₀ + k·Δ with k = EA/L_e, so it stores T₀·Δ + k·Δ²/2.
+    Δ is computed as (2·d·δ + |δ|²) / (|d + δ| + L), d the segment and δ the change of its end
+    displacements: |d + δ| − L without the cancellation, so the tiny elongations of an
+    out-of-plane swing stay exact."""
+
+    def __init__(self, deck: Deck, params: BenchmarkParameters):
+        self.nodes = list(deck.nodes)
+        index = {n: i for i, n in enumerate(self.nodes)}
+        self.a = np.array([index[p] for p, _ in deck.segments])
+        self.b = np.array([index[q] for _, q in deck.segments])
+        positions = np.array([deck.nodes[n] for n in self.nodes])
+        self.d = positions[self.b] - positions[self.a]
+        self.lengths = np.linalg.norm(self.d, axis=1)
+        self.stiffness = params.axial_stiffness / self.lengths
+        self.pre_tension = params.pre_tension
+
+    def __call__(self, displacements: dict[int, tuple[float, ...]]) -> float:
+        u = np.array([displacements[n] for n in self.nodes])
+        delta = u[self.b] - u[self.a]
+        current = np.linalg.norm(self.d + delta, axis=1)
+        elongation = np.sum(delta * (2 * self.d + delta), axis=1) / (current + self.lengths)
+        return float(np.sum(self.pre_tension * elongation + 0.5 * self.stiffness * elongation**2))
