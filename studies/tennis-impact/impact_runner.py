@@ -149,7 +149,7 @@ def run_grid(
     once. `on_result` hears of each run as it finishes. The first CcxError or GuardError stops
     the grid: no more runs start, those running finish, and the error is raised."""
     crossings = plan_grid(bed_level, spacing, patch_radius)
-    jobs = grid_jobs()
+    jobs = min(grid_jobs(), len(crossings))
     started = time.perf_counter()
     with ThreadPoolExecutor(max_workers=jobs) as pool:
         futures = {

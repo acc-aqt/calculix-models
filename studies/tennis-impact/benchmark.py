@@ -145,7 +145,8 @@ def _grid(args: argparse.Namespace, ball_level: BallMeshLevel, ccx: Path) -> Gri
     points = len(plan_grid(GRID_BED_LEVEL, args.grid_spacing))
     print(
         f"Running the grid, {points} grid points at spacing {args.grid_spacing} on the "
-        f"{GRID_BED_LEVEL.name} bed with the {ball_level.name} ball, {grid_jobs()} at once ...",
+        f"{GRID_BED_LEVEL.name} bed with the {ball_level.name} ball, "
+        f"{min(grid_jobs(), points)} at once ...",
         flush=True,
     )
 
