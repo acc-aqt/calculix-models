@@ -1,9 +1,11 @@
 import pytest
 from broken_variants import over_critical_impact_variant, soft_penalty_impact_variant
+from test_cli_stage3 import recording_ccx
 
 from benchmark_parameters import BALL_COARSE, MEDIUM
-from impact_runner import run_impact_deck
-from runner import GuardError, find_ccx
+from impact_deck import generate_impact_deck
+from impact_runner import contact_force_history, run_impact, run_impact_deck
+from runner import CcxError, GuardError, find_ccx
 
 CCX = find_ccx()
 
@@ -87,6 +89,24 @@ def test_centre_contact_time_is_counted_in_increments_not_printed_times(centre_i
 
 
 @needs_ccx
+def test_centre_contact_force_history_rises_from_zero_to_its_peak_and_falls_back(centre_impact):
+    deck = generate_impact_deck(MEDIUM, BALL_COARSE)
+    dat = centre_impact.work_dir / "medium" / "impact" / "impact.dat"
+
+    history = contact_force_history(deck, dat)
+
+    times, forces = zip(*history, strict=True)
+    assert list(times) == sorted(times)
+    assert forces[0] == 0.0 and forces[-1] == 0.0
+    assert max(forces) == centre_impact.result.peak_force
+    touching = [t for t, force in history if force > 0]
+    # The run prints every output interval; the force job times the contact per increment.
+    assert touching[-1] - touching[0] == pytest.approx(
+        centre_impact.result.contact_time, abs=2 * deck.output_interval
+    )
+
+
+@needs_ccx
 def test_time_increment_well_above_the_critical_one_trips_the_energy_drift_guard(tmp_path):
     deck = over_critical_impact_variant(MEDIUM, BALL_COARSE, factor=2.0)
 
@@ -100,3 +120,12 @@ def test_much_too_soft_penalty_trips_the_penetration_guard(tmp_path):
 
     with pytest.raises(GuardError, match="penetration guard"):
         run_impact_deck(deck, tmp_path, CCX)
+
+
+def test_an_impact_off_the_centre_crossing_runs_in_a_job_folder_of_its_own(tmp_path):
+    ccx, log = recording_ccx(tmp_path)
+
+    with pytest.raises(CcxError):
+        run_impact(MEDIUM, BALL_COARSE, tmp_path / "work", ccx, crossing=260)
+
+    assert log.read_text().splitlines() == [str(tmp_path / "work" / "medium" / "impact-260")]

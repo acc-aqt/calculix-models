@@ -12,7 +12,7 @@ from ball_runner import PENETRATION_TOLERANCE, increments_run
 from benchmark_parameters import BallMeshLevel, MeshLevel
 from dat import CONTACT_ELEMENTS, TOTAL, NodalValues, read_printed_histories
 from deck import STRING_NODES
-from impact_deck import ImpactDeck, generate_impact_deck
+from impact_deck import IMPACT_RUN, ImpactDeck, generate_impact_deck
 from runner import ENERGY_DRIFT_TOLERANCE, CcxError, GuardError, SpringEnergy, run_ccx
 
 FORCE_JOB_MARGIN = 2
@@ -95,9 +95,16 @@ def run_impact(
     crossing: int | None = None,
     modulus_scale: float = 1.0,
 ) -> ImpactResult:
-    """One bed impact run in work_dir/<bed level>/impact. Raises CcxError or GuardError."""
+    """One bed impact run in its job folder, impact_job_dir. Raises CcxError or GuardError."""
     deck = generate_impact_deck(bed_level, ball_level, crossing, modulus_scale)
-    return run_impact_deck(deck, work_dir / bed_level.name / deck.run, ccx)
+    return run_impact_deck(deck, impact_job_dir(work_dir, bed_level, crossing), ccx)
+
+
+def impact_job_dir(work_dir: Path, bed_level: MeshLevel, crossing: int | None = None) -> Path:
+    """work_dir/<bed level>/impact for the centre crossing, the default, and
+    work_dir/<bed level>/impact-<crossing> for any other."""
+    folder = IMPACT_RUN if crossing is None else f"{IMPACT_RUN}-{crossing}"
+    return work_dir / bed_level.name / folder
 
 
 def run_impact_deck(deck: ImpactDeck, job_dir: Path, ccx: Path) -> ImpactResult:
@@ -110,6 +117,13 @@ def run_impact_deck(deck: ImpactDeck, job_dir: Path, ccx: Path) -> ImpactResult:
     force_dat = run_ccx(deck.force_job(frames.contact_ended_by()), job_dir, ccx)
     wall_time = time.perf_counter() - started
     return frames.result(dat, force_dat, wall_time)
+
+
+def contact_force_history(deck: ImpactDeck, dat: Path) -> list[tuple[float, float]]:
+    """(time in s, total contact force in N) at every printed time of the run `deck` that left
+    `dat`: K·A·δ summed over the string nodes in the ball. Raises CcxError."""
+    frames = _Frames.of(deck, dat)
+    return list(zip(frames.times, frames.contact_forces, strict=True))
 
 
 class _Frames:
