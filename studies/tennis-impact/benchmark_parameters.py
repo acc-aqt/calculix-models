@@ -206,3 +206,46 @@ BALL_MEDIUM = BallMeshLevel("medium", cube_elements=8)
 BALL_FINE = BallMeshLevel("fine", cube_elements=12)
 
 BALL_MESH_LEVELS = (BALL_COARSE, BALL_MEDIUM, BALL_FINE)
+
+
+@dataclass(frozen=True)
+class ImpactParameters:
+    """The stage-3 bed impact run: the stage-2 ball on the stage-1 string bed, the frame
+    clamped."""
+
+    speed: float
+    """The ball's speed towards the bed in mm/s, normal to it."""
+    gap: float
+    """How far in mm the ball's pole starts from the bed."""
+    tail: float
+    """How long in s the run goes on after the flight over the gap; contact must have ended by
+    then."""
+    ball_restitution: float
+    """e_ball, the ITF rebound of a real ball as a COR: the loss-corrected apparent COR takes
+    the share 1 − e_ball² of the ball's peak strain energy as lost."""
+    restitution_band: tuple[float, float]
+    """The ITF rebound band as a COR, √(135/254) to √(147/254)."""
+    modulus_scale: float
+    """The ball's E scale of the stage-3 sensitivity run: it would centre the stage-2 fine
+    squeeze deformation in the ITF band."""
+    safety_factor: float
+    """Δt = safety factor × the smallest of the bed's, the ball's and the contact's limits."""
+
+
+IMPACT = ImpactParameters(
+    speed=30000.0,
+    gap=1.0,
+    tail=10e-3,
+    ball_restitution=0.75,
+    restitution_band=(0.73, 0.76),
+    modulus_scale=0.87,
+    safety_factor=0.5,
+)
+
+IMPACT_BALL_LEVEL = BALL_COARSE
+"""The ball of the bed impact runs. The contact probe (#73) found that the medium ball fails
+the energy guard on the medium and the fine bed: its faces are smaller than the bed's bays, so
+it folds around the string nodes. The coarse ball holds both guards on both beds."""
+IMPACT_BED_LEVELS = (MEDIUM, FINE)
+"""The bed levels stage 3 runs by default. The probe found that the coarse bed blows up with
+either ball, whatever the time increment or the penalty."""
