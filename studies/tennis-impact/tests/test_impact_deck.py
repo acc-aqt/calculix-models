@@ -111,15 +111,13 @@ def test_run_prints_what_the_guards_and_the_loss_correction_need_about_200_times
     assert 200 <= centre_deck.step_time / centre_deck.output_interval < 400
     # The ball's ELSE apart from the springs', for the loss correction.
     assert f"*EL PRINT, ELSET=BALL, FREQUENCY={f}, TOTALS=ONLY\nELSE\n" in text
-    assert f"*EL PRINT, ELSET=SPRINGS, FREQUENCY={f}, TOTALS=ONLY\nELSE\n" in text
-    springs = re.search(r"^\*ELSET, ELSET=SPRINGS\n((?:\d.*\n)+)", text, re.MULTILINE).group(1)
-    assert [int(e) for e in springs.replace("\n", ",").split(",") if e.strip()] == list(
-        range(1, 1111)
-    )
     assert f"*CONTACT PRINT, FREQUENCY={f}\nCDIS\n" in text
     assert f"*NODE PRINT, NSET=BALLN, FREQUENCY={f}\nU, V\n" in text
-    # Every string node, the impact crossing's displacement among them.
+    # Every string node: the springs' energy from their displacements, and the impact
+    # crossing's displacement. ccx's own ELSE of the springs is about 2.7e7 N·mm at rest, a
+    # thousand times the impact energy, and is never printed at time zero.
     assert f"*NODE PRINT, NSET=NALL, FREQUENCY={f}\nU, V\n" in text
+    assert "ELSET=SPRINGS" not in text
     assert f"*NODE FILE, FREQUENCY={f}\nU\n" in text
 
 

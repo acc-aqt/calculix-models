@@ -37,7 +37,7 @@ from benchmark_parameters import (
     ImpactParameters,
     MeshLevel,
 )
-from deck import CENTRE_NODE, CLAMPED_ENDS, CROSSINGS, SPRINGS, STRING_NODES, Deck, generate_deck
+from deck import CENTRE_NODE, CLAMPED_ENDS, CROSSINGS, STRING_NODES, Deck, generate_deck
 
 IMPACT_RUN = "impact"
 """The ccx job name of a bed impact run."""
@@ -53,7 +53,12 @@ CONTACT_TENSION = 1e-3
 OUTPUT_FRAMES = 200
 """About how many times a bed impact run prints its results. The energy guard needs the
 velocity of every ball and string node at every frame, and ccx 2.24 keeps one output frequency
-for every print and file card."""
+for every print and file card.
+
+The springs' ELSE is not printed: ccx counts it from the first point of each spring's force
+curve, about 2.7e7 N·mm on the medium bed at rest, a thousand times the impact energy, and never
+prints it at time zero. The springs' energy is computed from the string nodes' displacements
+instead, as in stage 1."""
 
 _NUMBER = ".12e"
 """ccx reads at most 20 characters per number and silently cuts a longer one."""
@@ -62,6 +67,8 @@ _NUMBER = ".12e"
 @dataclass(frozen=True)
 class ImpactDeck:
     text: str
+    bed_level: MeshLevel
+    ball_level: BallMeshLevel
     bed: Deck
     """The stage-1 bed, its rest-run deck: the bed's nodes, segments, masses and sets."""
     ball: Ball
@@ -85,6 +92,7 @@ class ImpactDeck:
     step_time: float
     output_interval: float
     params: ImpactParameters
+    bed_params: BenchmarkParameters
     model_text: str
     """Every card before the step."""
     run: str = IMPACT_RUN
@@ -156,8 +164,6 @@ def generate_impact_deck(
     outputs = [
         f"*EL PRINT, ELSET={BALL_ELEMENTS}, FREQUENCY={frequency}, TOTALS=ONLY",
         "ELSE",
-        f"*EL PRINT, ELSET={SPRINGS}, FREQUENCY={frequency}, TOTALS=ONLY",
-        "ELSE",
         f"*CONTACT PRINT, FREQUENCY={frequency}",
         "CDIS",
         f"*NODE PRINT, NSET={BALL_NODES}, FREQUENCY={frequency}",
@@ -169,6 +175,8 @@ def generate_impact_deck(
     ]
     return ImpactDeck(
         text=model_text + _step(time_increment, step_time, outputs),
+        bed_level=bed_level,
+        ball_level=ball_level,
         bed=bed,
         ball=ball,
         material=material,
@@ -183,6 +191,7 @@ def generate_impact_deck(
         step_time=step_time,
         output_interval=frequency * time_increment,
         params=params,
+        bed_params=bed_params,
         model_text=model_text,
     )
 
@@ -194,8 +203,6 @@ def _model_text(bed, ball, material, penalty, slaves, params) -> str:
         "Tennis impact stage 3, bed impact run",
         *bed_cards,
         *ball_cards(ball, material, _NUMBER),
-        f"*ELSET, ELSET={SPRINGS}",
-        *_wrap(range(1, len(bed.segments) + 1)),
         f"*NSET, NSET={STRING_SLAVES}",
         *_wrap(slaves),
         f"*SURFACE, NAME={STRING_SLAVE_SURFACE}, TYPE=NODE",
