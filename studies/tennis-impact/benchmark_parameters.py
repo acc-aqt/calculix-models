@@ -249,3 +249,25 @@ it folds around the string nodes. The coarse ball holds both guards on both beds
 IMPACT_BED_LEVELS = (MEDIUM, FINE)
 """The bed levels stage 3 runs by default. The probe found that the coarse bed blows up with
 either ball, whatever the time increment or the penalty."""
+
+
+@dataclass(frozen=True)
+class GridParameters:
+    """The stage-3 grid of impact points: crossings in one quadrant of the head."""
+
+    spacing: int
+    """Every how many crossings along x and along y a grid point lies, counted from the centre
+    crossing."""
+    patch_radius: float
+    """The radius in mm of the ball's contact patch on the bed: a crossing is a grid point only
+    when a circle of this radius around it lies inside the head ellipse."""
+
+
+GRID = GridParameters(spacing=1, patch_radius=33.5)
+"""Every crossing: at about 4 minutes per point single-threaded and (cores − 2) points at
+once, the densest grid the bed allows stays far under the 6 h budget. The patch is the ball's
+radius: in the centre run on the medium bed with the coarse ball, string nodes were inside the
+ball up to 33.0 mm from the crossing, the ball wrapping into the bed nearly to its equator."""
+
+GRID_BED_LEVEL = MEDIUM
+"""The bed of the grid until the centre study (#75) chooses one."""

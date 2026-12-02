@@ -5,8 +5,9 @@ from dataclasses import replace
 import pytest
 from test_ball_deck import deck_nodes
 
-from benchmark_parameters import BALL, BALL_COARSE, IMPACT, MEDIUM
-from impact_deck import generate_impact_deck
+from benchmark_parameters import BALL, BALL_COARSE, IMPACT, MEDIUM, STRING_BED
+from deck import generate_deck
+from impact_deck import generate_impact_deck, mirror, plan_grid
 
 
 @pytest.fixture(scope="module")
@@ -178,3 +179,56 @@ def test_the_e_scale_changes_only_the_ball_s_material_card(centre_deck):
     assert d1 == pytest.approx(d1_before / 0.87, rel=1e-9)
     assert scaled.material.youngs_modulus == pytest.approx(0.87 * 1.411, rel=1e-3)
     assert scaled.penalty == centre_deck.penalty
+
+
+def crossing_positions(crossings):
+    bed = generate_deck(STRING_BED, MEDIUM)
+    return sorted((round(bed.nodes[n][0], 2), round(bed.nodes[n][1], 2)) for n in crossings)
+
+
+def test_a_coarse_grid_takes_every_sixth_crossing_from_the_centre_in_one_quadrant():
+    crossings = plan_grid(MEDIUM, spacing=6, patch_radius=25.0)
+
+    # Crosses every 16.5 mm in x, mains every 14.59 mm in y. Six crossings out from the centre
+    # crossing (0, −7.29): x = 99, y = −94.82. The fourth corner, (99, −94.82), is inside the
+    # head but a 25 mm patch around it is not.
+    assert crossing_positions(crossings) == [(0.0, -94.82), (0.0, -7.29), (99.0, -7.29)]
+
+
+def test_the_grid_stops_where_the_contact_patch_would_leave_the_head():
+    positions = crossing_positions(plan_grid(MEDIUM, spacing=1, patch_radius=25.0))
+
+    assert all(x >= 0 and y < 0 for x, y in positions)
+    # Along the centre row the head's edge is at x = 164.7 mm: a 25 mm patch fits around
+    # x = 132 but not around x = 148.5. Down the centre column the edge is at y = −124 mm: it
+    # fits around y = −94.82 but not around y = −109.41.
+    row = [x for x, y in positions if y == -7.29]
+    column = [y for x, y in positions if x == 0.0]
+    assert row == [0.0, 16.5, 33.0, 49.5, 66.0, 82.5, 99.0, 115.5, 132.0]
+    assert column == [-94.82, -80.24, -65.65, -51.06, -36.47, -21.88, -7.29]
+
+
+def test_a_larger_patch_leaves_fewer_grid_points():
+    small = plan_grid(MEDIUM, spacing=1, patch_radius=25.0)
+    large = plan_grid(MEDIUM, spacing=1, patch_radius=35.0)
+
+    assert set(large) < set(small)
+
+
+def test_the_grid_starts_at_the_centre_crossing():
+    bed = generate_deck(STRING_BED, MEDIUM)
+
+    assert plan_grid(MEDIUM)[0] == bed.node_sets["CENTRE"][0]
+
+
+def test_mirroring_spreads_a_quadrant_over_the_whole_head():
+    whole = mirror({(0.0, -7.29): 0.9, (16.5, -7.29): 0.8})
+
+    assert whole == {
+        (0.0, -7.29): 0.9,
+        (0.0, 7.29): 0.9,
+        (16.5, -7.29): 0.8,
+        (-16.5, -7.29): 0.8,
+        (16.5, 7.29): 0.8,
+        (-16.5, 7.29): 0.8,
+    }

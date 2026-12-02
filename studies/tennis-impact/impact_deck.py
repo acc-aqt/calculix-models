@@ -10,6 +10,7 @@ The run is one explicit step with no gravity and no damping.
 """
 
 import math
+from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
 import numpy as np
@@ -29,11 +30,13 @@ from ball import (
 )
 from benchmark_parameters import (
     BALL,
+    GRID,
     IMPACT,
     STRING_BED,
     BallMeshLevel,
     BallParameters,
     BenchmarkParameters,
+    Ellipse,
     ImpactParameters,
     MeshLevel,
 )
@@ -193,6 +196,57 @@ def generate_impact_deck(
         params=params,
         bed_params=bed_params,
         model_text=model_text,
+    )
+
+
+def plan_grid(
+    bed_level: MeshLevel,
+    spacing: int = GRID.spacing,
+    patch_radius: float = GRID.patch_radius,
+    bed_params: BenchmarkParameters = STRING_BED,
+) -> tuple[int, ...]:
+    """The grid's impact crossings: one quadrant of the head, x ≥ 0 and y ≤ 0 with the centre
+    crossing in it, every `spacing`-th crossing along x and along y counted from the centre
+    crossing, and only those whose contact patch, a circle of `patch_radius` around them, lies
+    inside the head ellipse. Ordered from the centre outwards."""
+    if spacing < 1:
+        raise ValueError(f"spacing must be at least 1, got {spacing}")
+    bed = generate_deck(bed_params, bed_level)
+    (centre,) = bed.node_sets[CENTRE_NODE]
+    cx, cy, _ = bed.nodes[centre]
+    crossings = bed.node_sets[CROSSINGS]
+    xs = sorted({bed.nodes[n][0] for n in crossings if bed.nodes[n][0] >= cx})
+    ys = sorted({bed.nodes[n][1] for n in crossings if bed.nodes[n][1] <= cy}, reverse=True)
+    picked_xs, picked_ys = set(xs[::spacing]), set(ys[::spacing])
+    grid = [
+        n
+        for n in crossings
+        if bed.nodes[n][0] in picked_xs
+        and bed.nodes[n][1] in picked_ys
+        and _patch_inside(bed_params.head, bed.nodes[n][0], bed.nodes[n][1], patch_radius)
+    ]
+    return tuple(sorted(grid, key=lambda n: (math.hypot(*bed.nodes[n][:2]), n)))
+
+
+def mirror[V](values: Mapping[tuple[float, float], V]) -> dict[tuple[float, float], V]:
+    """Values at points of one quadrant, mirrored about both axes to the whole head: each
+    point (x, y) also stands for (−x, y), (x, −y) and (−x, −y). A point on an axis is its own
+    mirror there."""
+    whole = {}
+    for (x, y), value in values.items():
+        for sx, sy in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+            whole[(sx * x + 0.0, sy * y + 0.0)] = value
+    return whole
+
+
+def _patch_inside(head: Ellipse, x: float, y: float, radius: float) -> bool:
+    """Whether a circle of `radius` around (x, y) lies inside the head, checked at 360 points
+    of its edge."""
+    return all(
+        (x + radius * math.cos(a)) ** 2 / head.semi_axis_x**2
+        + (y + radius * math.sin(a)) ** 2 / head.semi_axis_y**2
+        < 1
+        for a in (2 * math.pi * k / 360 for k in range(360))
     )
 
 
