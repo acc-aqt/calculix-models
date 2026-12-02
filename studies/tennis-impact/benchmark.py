@@ -1,10 +1,12 @@
 """Run a stage of the tennis-impact study at the selected mesh levels and write its report.
 
 Stage 1, the default, is the string bed and writes REPORT.md; stage 2 is the ball's squeeze and
-drop runs and writes REPORT-stage2.md.
+drop runs and writes REPORT-stage2.md; stage 3 is the ball hitting the clamped string bed at
+the centre crossing and writes REPORT-stage3.md.
 
 Exit codes: 0 PASS (or no verdict because not all of the coarse, medium and fine levels were
-run), 1 FAIL, 2 ccx missing or failed, or a sanity guard tripped (no report is written).
+run, or stage 3, which has no verdict yet), 1 FAIL, 2 ccx missing or failed, or a sanity guard
+tripped (no report is written).
 """
 
 import argparse
@@ -14,14 +16,29 @@ from pathlib import Path
 
 from ball_report import ball_verdict, render_ball_report
 from ball_runner import run_ball_level
-from benchmark_parameters import BALL, BALL_MESH_LEVELS, MESH_LEVELS, STRING_BED
+from benchmark_parameters import (
+    BALL,
+    BALL_MESH_LEVELS,
+    IMPACT,
+    IMPACT_BALL_LEVEL,
+    IMPACT_BED_LEVELS,
+    MESH_LEVELS,
+    STRING_BED,
+)
+from impact_report import NOT_EVALUATED, render_impact_report
+from impact_runner import run_impact
 from report import Verdict, render_report, verdict, verdict_text
 from runner import CcxError, ccx_version, find_ccx, fine_reference_frequency, run_level
 
 HERE = Path(__file__).resolve().parent
 LEVELS_BY_NAME = {level.name: level for level in MESH_LEVELS}
 BALL_LEVELS_BY_NAME = {level.name: level for level in BALL_MESH_LEVELS}
-REPORTS = {1: HERE / "REPORT.md", 2: HERE / "REPORT-stage2.md"}
+REPORTS = {1: HERE / "REPORT.md", 2: HERE / "REPORT-stage2.md", 3: HERE / "REPORT-stage3.md"}
+DEFAULT_LEVELS = {
+    1: list(LEVELS_BY_NAME),
+    2: list(LEVELS_BY_NAME),
+    3: [level.name for level in IMPACT_BED_LEVELS],
+}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -34,6 +51,8 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     if args.stage == 2:
         return _stage_2(args, ccx)
+    if args.stage == 3:
+        return _stage_3(args, ccx)
 
     try:
         version = ccx_version(ccx)
@@ -78,6 +97,32 @@ def _stage_2(args: argparse.Namespace, ccx: Path) -> int:
     return 1 if evaluated is Verdict.FAIL else 0
 
 
+def _stage_3(args: argparse.Namespace, ccx: Path) -> int:
+    ball_level = BALL_LEVELS_BY_NAME[args.ball_level]
+    try:
+        version = ccx_version(ccx)
+        results = []
+        for name in args.levels:
+            print(
+                f"Running the centre impact on the {name} bed with the {ball_level.name} ball ...",
+                flush=True,
+            )
+            result = run_impact(LEVELS_BY_NAME[name], ball_level, args.work_dir, ccx)
+            print(
+                f"  {result.increments} increments in {result.wall_time:.1f} s, "
+                f"lossless apparent COR {result.cor:.3f}",
+                flush=True,
+            )
+            results.append(result)
+    except CcxError as error:
+        print(f"{error}\nStopped; no report written.", file=sys.stderr)
+        return 2
+
+    args.report.write_text(render_impact_report(results, IMPACT, STRING_BED, BALL, version))
+    print(f"Report written to {args.report}\nVerdict: {NOT_EVALUATED}")
+    return 0
+
+
 def _given_ccx(given: str) -> Path:
     """The --ccx value as a path, or looked up on PATH when it isn't an existing file."""
     path = Path(given)
@@ -94,17 +139,26 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
         type=int,
         choices=sorted(REPORTS),
         default=1,
-        help="1: the string bed (default); 2: the ball's squeeze and drop runs",
+        help="1: the string bed (default); 2: the ball's squeeze and drop runs; 3: the ball on "
+        "the string bed",
     )
     parser.add_argument(
         "--levels",
         nargs="+",
         choices=list(LEVELS_BY_NAME),
-        default=list(LEVELS_BY_NAME),
-        help="mesh levels to run (default: all)",
+        help="mesh levels to run; in stage 3 the bed's (default: all; stage 3: "
+        f"{' '.join(DEFAULT_LEVELS[3])})",
     )
     parser.add_argument(
-        "--report", type=Path, help="default: REPORT.md for stage 1, REPORT-stage2.md for stage 2"
+        "--ball-level",
+        choices=list(BALL_LEVELS_BY_NAME),
+        default=IMPACT_BALL_LEVEL.name,
+        help=f"stage 3 only: the ball's mesh level (default: {IMPACT_BALL_LEVEL.name})",
+    )
+    parser.add_argument(
+        "--report",
+        type=Path,
+        help="default: REPORT.md for stage 1, REPORT-stage<n>.md for stages 2 and 3",
     )
     parser.add_argument("--work-dir", type=Path, default=HERE / "work")
     parser.add_argument(
@@ -113,6 +167,7 @@ def _parse_args(argv: list[str] | None) -> argparse.Namespace:
     )
     args = parser.parse_args(argv)
     args.report = args.report or REPORTS[args.stage]
+    args.levels = args.levels or DEFAULT_LEVELS[args.stage]
     return args
 
 
