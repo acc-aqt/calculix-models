@@ -9,6 +9,7 @@ deformed beds, which are tilted to show the out-of-plane displacement.
 import os
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -51,6 +52,8 @@ class Panel:
     source: Path
     """The file the script reads; cgx runs in its folder."""
     caption: str
+    draw: Callable[[Path], None] | None = None
+    """Draws the PNG instead of the script, for a plot that is not a cgx render."""
 
 
 @dataclass(frozen=True)
